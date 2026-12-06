@@ -30,6 +30,6 @@ Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions; each needs the
 | OD-22 | Hourly alert workflow reliability | E-30: about 10 of about 104 configured runs; gaps up to 26.5 h against a 24-bar scan | record only; any change is a separate alert-system task with a v3 rule file run in shadow mode first | Owner |
 | OD-23 | Branch docs/product-page-scheduler-note-2026-11-21 | no pull request (E-26) | create the pull request or delete the branch; re-read PRODUCT_ONE_PAGE.md | Owner |
 | OD-24 | Branch hygiene | seven merged branches remain | delete only with approval; never delete alert-log | Owner |
-| OD-25 | Sharing of code between the trend path and scripts/alerts.py | appendix of docs/ENG-000_REPORT_2026-12-06.md | if shared, treat scripts/alerts.py as frozen for both paths | Owner |
+| OD-25 | scripts/alerts.py is imported by the trend path | scripts/trend_notify.py:12 "import alerts as al" (E-35) | treat scripts/alerts.py as frozen for both paths; any change to a shared helper needs approval for both | Owner |
 | OD-26 | Where to record owner feedback on alert outcomes | the owner reports that many alerts matched later moves | a separate file or branch, apart from alert records; never used to tune rules | Owner |
 | OD-27 | Independent review of the ENG-000 documents | pull requests #6, #7 and the report pull request were written by the same assistant that wrote the code | a separate reviewer reads them | Owner |
