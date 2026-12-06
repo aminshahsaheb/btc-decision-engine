@@ -26,3 +26,15 @@ Status: V = verified by command output on 2026-12-06 (run by the owner); C = car
 | E-20 | median Binance BTCUSDT funding 7.7e-5 per 8 h, 2021-01 to 2026-09-22 | local research folder output | V (not in repository) |
 | E-21 | local results: STRAT-R1 4 lines and STRAT-R2 6 hypotheses failed on development data; control STRAT-C1: negative control passed, positive control 93 of 100 (95 required), label BLIND | local research folder (results/VERDICT files) | V (not in repository) |
 | E-22 | seven reviews and audits named in the roadmap, "170 passed" of 2026-12-01, Nobitex API facts, OI history limited to about 30 days | roadmap | N |
+| E-23 | since baseline 702dc09: 4 commits, 10 files, all documentation; no file under src, scripts, tests, vendor, .github or requirements changed | git log and git diff --name-only, 2026-12-06 | V |
+| E-24 | pull requests #1 to #7 are all merged; none open; #6 merged 2026-12-06 00:34 UTC, #7 merged 2026-12-06 05:38 UTC | GitHub API pulls?state=all | V |
+| E-25 | all 10 branches are unprotected: alert-log, main and eight working branches; seven working branches are merged | GitHub API branches | V |
+| E-26 | branch docs/product-page-scheduler-note-2026-11-21 exists and no pull request among #1 to #7 comes from it; whether its content is in main was not checked | GitHub API pulls and branches | V (limited) |
+| E-27 | four workflows are active: alert-plumbing-test, alerts, source-check, trend-daily | GitHub API actions/workflows | V |
+| E-28 | cron lines: alerts.yml line 4 "5 * * * *"; trend-daily.yml line 5 "15 0 * * *"; the other two workflows have no cron line; manual triggers are listed in the report appendix | git grep | V (limited) |
+| E-29 | Telegram secrets are referenced in all four workflows; direct requests to api.telegram.org exist in scripts/alerts.py:205, scripts/source_check.py:82 and alert-plumbing-test.yml:23 | git grep | V |
+| E-30 | 10 runs of `alerts` between 2026-12-02 08:48 UTC and 2026-12-06 16:58 UTC; gaps from about 6 h to 26 h 31 min; two gaps above 20 h | GitHub API actions/runs (last 15 runs of all workflows) | V |
+| E-31 | tests mention Telegram or urlopen only in tests/test_alerts_v2.py lines 134 to 162, where urlopen is replaced by a fake; the search pattern was narrow | git grep | V (limited) |
+| E-32 | the last 15 Actions runs are all scheduled events and all succeeded; no manual dispatch among them | GitHub API actions/runs | V |
+| E-33 | alert-log branch last commit 2026-12-06 07:34:59 UTC | GitHub API branches/alert-log | V |
+| E-34 | trend-daily runs among the last 15: 2026-12-01, 12-02, 12-04, 12-05, 12-06; none dated 12-03 | GitHub API actions/runs | V (limited) |

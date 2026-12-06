@@ -69,3 +69,6 @@ Each is corrected by a dated addendum in this pull request; original text is not
 
 ## 7. Scope of this pull request
 Documentation only: no change to signal logic, strategy, risk, adapters, workflows or execution. ENG-020 and later stages wait for the owner's approval.
+
+## 8. Update 2026-12-06 (after pull requests #6 and #7)
+main is now 7746cf75118a218584b23337c797ed79994f0e35; only documents changed since 702dc09. The stage report is docs/ENG-000_REPORT_2026-12-06.md and the Telegram inventory is docs/TELEGRAM_PATHS_AND_FREEZE.md. Section 1 above still describes 702dc09.
