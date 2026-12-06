@@ -2,6 +2,8 @@
 
 Last updated: 2026-11-11
 
+> Addendum 2026-12-05: the sections below describe 2026-11-11. Current state at 702dc09: see docs/CURRENT_STATUS_2026-12-05.md. A clean install from requirements-lock.txt on 2026-12-06 used Python 3.13.7, matched the lock exactly and passed 170 tests (docs/BASELINE_TEST_REPORT_2026-12-05.md). Package versions in the environment section were not re-checked one by one.
+
 ## Project objective
 Build a reliable, testable BTC market decision-support engine.
 This version does not execute live orders.

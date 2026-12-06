@@ -118,3 +118,14 @@ Status: PROPOSED until the owner merges the pull request
 ## D-021 — Daily trend alert: schedule enabled (00:15 UTC)
 Decision: after a manual run succeeded and the logged rows matched the lab path on real data for 3 dates (all signals were zero, so the non-zero path and the Telegram path are still untested on real data), the schedule of trend-daily.yml is enabled. A late or cancelled run is recovered by the next one. Still UNPROVEN; paper record since 2026-11-22.
 Status: PROPOSED until the owner merges the pull request
+
+## Addendum 2026-12-05 - status reconciliation (documentation only)
+Sources: git history of origin/main at 702dc09 and command output collected 2026-12-06 (docs/EVIDENCE_LEDGER.md). Earlier entries are not edited.
+- D-011: the status line "analyze() and app.py not yet switched to decide()" is superseded by D-012 (app.py uses decide(), commit 47b3ffe, 2026-11-11). analyze() is still defined at src/engine.py:92; at 702dc09 a text search of src/, app.py, panel.py and scripts/ found no other occurrence (tests not searched).
+- D-013: the original status line says OPEN and the update says IMPLEMENTED (not yet run over time). Treat IMPLEMENTED as current; evidence from scheduled runs is NOT VERIFIED.
+- D-018, D-019, D-020, D-021: the status PROPOSED is stale. They are merged in main (PR #1 merge 84fdc11, PR #3 merge c4dcbb1, PR #4 merge 3381f16, PR #5 merge 702dc09). Status now: MERGED, not validated, no profitability claim.
+- D-008, D-009, D-010, D-014, D-016: still OPEN at 702dc09 (see docs/OPEN_DECISIONS.md).
+
+## D-022 - Engineering roadmap adopted as plan of record (stage-gated)
+Decision: the owner roadmap BTC_DECISION_ENGINE_BUILD_ROADMAP_2026-12-05 is the plan of record. Only ENG-000 (the documentation baseline in this pull request) is authorised; ENG-020 and later stages need the explicit approval of the owner after this pull request is reviewed. The roadmap file itself is not stored in this public repository until the owner decides (OD-12). This pull request changes no code, strategy, risk, adapter, workflow or execution.
+Status: PROPOSED until the owner merges the pull request
