@@ -41,13 +41,17 @@ src/ totals 1,158 lines. There is no test file named for scheduler or config; wh
 - A clean clone of 702dc09 installed from requirements-lock.txt reproduces the lock exactly and passes 170 tests.
 - No workflow runs the tests.
 - analyze() is defined once (src/engine.py:92); no other occurrence in src/, app.py, panel.py, scripts/ (tests not searched).
-- The funding conditions (src/assessment.py:92 and :102; src/engine.py:114 and :121) and the order-book imbalance conditions (src/assessment.py:91 and :101; src/engine.py:113 and :120) are present in the direction condition lists. A funding value strictly between -0.0005 and 0.0005 satisfies both funding conditions. Which list each line belongs to was NOT verified by reading the whole file; the labels suggest bullish at 91 to 92 and bearish at 101 to 102.
+- The funding conditions (src/assessment.py:92 and :102; src/engine.py:114 and :121) and the order-book imbalance conditions (src/assessment.py:91 and :101; src/engine.py:113 and :120) are present in the direction condition lists. A funding value strictly between -0.0005 and 0.0005 satisfies both funding conditions. Which list each line belongs to is verified in section 3a.
+
+## 3a. Verified after the first draft (2026-12-06)
+- src/assessment.py lines 78 to 112 were read. In assess_direction, lines 91 and 92 (order book imbalance above 0.10; funding below 0.0005) are inside bull_checks and lines 101 and 102 (imbalance below -0.10; funding above -0.0005) are inside bear_checks. A funding value inside the band therefore adds one to both counts (D-009). The status rule seen there: BULLISH when bull >= 6 and bear <= 2; BEARISH when bear >= 6 and bull <= 2. The lines after 112 were not shown.
+- src/scheduler.py was read in full. run_once() has no error handling around load() and decide(); the docstring states that nothing is stored when fetching or validation raises, so a raising fetch leaves no journal record. The returned dict has an error field taken from the decision result, so a decision that carries an error is stored like any other. decide() was not read for this; callers (for example scripts/forward.py) were not read.
 
 ## 4. Carried from other documents and NOT VERIFIED here
 - The program places no orders and keeps executable = False (README and roadmap).
 - README states that no backtest, walk-forward or paper evidence exists.
 - input_fingerprint() (src/journal.py:63) hashes only the last candle timestamps and derivative values, not the full OHLCV (roadmap claim).
-- scheduler.run_once() (src/scheduler.py:10) saves no record when fetching or validation fails (roadmap claim).
+- scheduler.run_once() failure behaviour: partly verified, see section 3a.
 - ADX has not been checked against an independent Wilder reference (D-008, TASK_CHECKLIST).
 - The "170 passed" of 2026-12-01 from the owner's terminal, and seven reviews and audits named in the roadmap.
 
