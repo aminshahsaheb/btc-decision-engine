@@ -93,3 +93,10 @@ Status values: DONE / IN PROGRESS / PENDING / BLOCKED
 - [x] 40 tests passed; 0 failed.
 - [x] Full-suite output saved as evidence.
 - [ ] Audit remaining engine, data, risk, journal, and UI behavior.
+
+## Addendum 2026-12-05 - reconciliation with main (702dc09); original checkboxes not changed
+Counts at 702dc09: 23 checked, 49 unchecked. Evidence: docs/EVIDENCE_LEDGER.md.
+- Evidence now exists for "Run full test suite", "Test clean installation" and "Run tests on exact commit": a clean clone of 702dc09, pip install -r requirements-lock.txt (installed set identical to the lock), pytest: 170 passed (docs/BASELINE_TEST_REPORT_2026-12-05.md). The owner ticks them after review.
+- Partial work exists but was NOT verified item by item: "Add journal tests" (tests/test_journal.py), "Test LONG, SHORT, and NO TRADE paths" (tests/test_decision.py), "Test application startup" (tests/test_app.py).
+- Still open: "Validate ADX against an independent Wilder reference" (D-008 OPEN); "Review analyze()" (the function is still defined at src/engine.py:92).
+- The roadmap tickets ENG-000 to ENG-130 are tracked in docs/OPEN_DECISIONS.md; only ENG-000 is authorised.

@@ -4,6 +4,8 @@ Date: 2026-11-11
 Status: PROPOSED — NOT IMPLEMENTED
 Version: 0.3
 
+> Addendum 2026-12-05: the status above is stale. The v0.3 code exists in main (702dc09) but is not validated for trading. See docs/CURRENT_STATUS_2026-12-05.md and docs/OPEN_DECISIONS.md. The original text of this document is unchanged.
+
 ## 1. Objective
 
 Build an auditable BTC trading decision-support engine.
