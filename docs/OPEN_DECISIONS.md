@@ -33,3 +33,5 @@ Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions; each needs the
 | OD-25 | scripts/alerts.py is imported by the trend path | scripts/trend_notify.py:12 "import alerts as al" (E-35) | treat scripts/alerts.py as frozen for both paths; any change to a shared helper needs approval for both | Owner |
 | OD-26 | Where to record owner feedback on alert outcomes | the owner reports that many alerts matched later moves | a separate file or branch, apart from alert records; never used to tune rules | Owner |
 | OD-27 | Independent review of the ENG-000 documents | pull requests #6, #7 and the report pull request were written by the same assistant that wrote the code | a separate reviewer reads them | Owner |
+
+Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull request #8: ENG-010 (contracts) before ENG-020 (correctness fixes). Each later stage still needs approval.

@@ -34,3 +34,12 @@ as_of_time_utc, closed candles per timeframe, derivative observations, optional 
 
 ## 7. Hashing and replay
 Canonical serialization (sorted fields, fixed decimal representation, UTC ISO 8601, no NaN). Separate hashes for raw bytes and for normalized rows. A data_manifest per source: symbol, interval, count, start and end time, missing rows, hash, received range. Changing one effective OHLCV value must change the input hash; the same input, config and code must give the same output.
+
+## Implementation note 2026-12-07 (ENG-010)
+The types and checks of this draft exist in src/contracts (standard library only; tests in tests/test_contracts.py). They are NOT wired into decide(), the scheduler, the journal or any Telegram path. Differences from the draft above:
+- close_time of a candle is the exclusive end: open_time plus one timeframe (supported timeframes 1m, 5m, 15m, 1h, 4h, 1d).
+- Candle gains price_unit and volume_unit; prices are in the quote currency, volumes in the base asset.
+- OrderBookSnapshot: best_bid, best_ask and spread_bps are validated against the levels; a VALID snapshot must be complete; an empty side is not a snapshot.
+- MarketSnapshot rejects open candles, candles that close after the cutoff, and any data with received_at after as_of_time_utc. For archived history, received_at must be the time the value became knowable, never the download time.
+- Canonical serialization and hashing are NOT implemented (ENG-040); hash fields are only checked for the 64-character hexadecimal form.
+- Clock-skew, freshness limits and gap detection are not implemented (ENG-030).

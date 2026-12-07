@@ -136,3 +136,7 @@ D-022 (roadmap adopted as plan of record, stage-gated) is merged in main with pu
 ## D-023 - Controlling engineering prompt: stage order and Telegram freeze
 Decision: the engineering prompt of 2026-12-06 is the controlling instruction for this repository. The two existing Telegram paths (alerts v2 and the daily trend alert) and their records are frozen: no signal definition, threshold, timeframe, data source, schedule, message, state machine, CSV schema or historical record changes without a separate explicit owner authorisation, and any v3 first runs in shadow mode without sending messages. Stage order: ENG-000, ENG-010, ENG-020 and so on, each needing explicit owner approval; this supersedes the pull-request order of the roadmap table. This pull request is documentation only (see docs/TELEGRAM_PATHS_AND_FREEZE.md).
 Status: PROPOSED until the owner merges the pull request
+
+## D-024 - ENG-010: data and decision contracts as validated types
+Decision: add the package src/contracts (standard library only): immutable types with strict validation for candles, derivative observations, order books, data quality, market snapshots, evidence, strategy policy and decisions. Not wired into decide(), the scheduler, the journal or any Telegram path; no existing file changes behaviour. Tests: tests/test_contracts.py (synthetic, written by the same author as the code). Hashing and canonical serialization are ENG-040. Stage order follows the controlling prompt (ENG-010 before ENG-020).
+Status: PROPOSED until the owner merges the pull request

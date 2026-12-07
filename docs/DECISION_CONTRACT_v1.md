@@ -29,3 +29,10 @@ strategy_id, version, allowed_sides, valid_regimes, entry and exit semantics, ma
 
 ## 6. Pipeline order
 Data Gate, Market Regime, Evidence Assessment, Conflict Assessment, Strategy Policy, Entry Validity, Final Decision, Journal.
+
+## Implementation note 2026-12-07 (ENG-010)
+Decision, EvidenceItem and StrategyPolicy exist in src/contracts (standard library only). They are not connected to decide(). Additions to this draft:
+- Decision has policy_status; LONG or SHORT requires a PASS policy plus strategy_id, strategy_version and policy_hash.
+- StrategyPolicy has short_approval_ref; SHORT in allowed_sides is rejected without it.
+- When data_status is not VALID the decision must be NO_TRADE with directional_bias NOT_ASSESSED and setup_status NO_ENTRY (missing is not neutral). The current decide() returns NEUTRAL in that case (see E-36); it is not changed in this stage.
+- confidence must be None and executable must be False; both are enforced at construction.
