@@ -26,3 +26,10 @@ Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions; each needs the
 | OD-18 | PRODUCT_ONE_PAGE against the roadmap | the one-pager (PR #1) says levels 1 and 2 only | Re-read after the roadmap is accepted. | Owner |
 | OD-19 | Seven reviews and audits named in the roadmap | the files are not available to the author of this PR; their claims are NOT VERIFIED (E-22) | Provide the files or confirm that the roadmap is the accepted summary. | Owner |
 | OD-20 | Evaluation track for the daily trend alert | the alert covers 7 coins; the lab's paper track has 26 coins | Needs its own 7-coin paper track before any statistical statement. | Owner and Lab |
+| OD-21 | Stage order | the roadmap table makes pull request 2 the fix of D-009 and analyze(); the controlling prompt of 2026-12-06 puts ENG-010 (contracts and schema tests) before ENG-020 | follow the prompt: ENG-010, then ENG-020; every stage needs approval | Owner |
+| OD-22 | Hourly alert workflow reliability | E-30: about 10 of about 104 configured runs; gaps up to 26.5 h against a 24-bar scan | record only; any change is a separate alert-system task with a v3 rule file run in shadow mode first | Owner |
+| OD-23 | Branch docs/product-page-scheduler-note-2026-11-21 | no pull request (E-26) | create the pull request or delete the branch; re-read PRODUCT_ONE_PAGE.md | Owner |
+| OD-24 | Branch hygiene | seven merged branches remain | delete only with approval; never delete alert-log | Owner |
+| OD-25 | scripts/alerts.py is imported by the trend path | scripts/trend_notify.py:12 "import alerts as al" (E-35) | treat scripts/alerts.py as frozen for both paths; any change to a shared helper needs approval for both | Owner |
+| OD-26 | Where to record owner feedback on alert outcomes | the owner reports that many alerts matched later moves | a separate file or branch, apart from alert records; never used to tune rules | Owner |
+| OD-27 | Independent review of the ENG-000 documents | pull requests #6, #7 and the report pull request were written by the same assistant that wrote the code | a separate reviewer reads them | Owner |

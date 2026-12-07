@@ -129,3 +129,10 @@ Sources: git history of origin/main at 702dc09 and command output collected 2026
 ## D-022 - Engineering roadmap adopted as plan of record (stage-gated)
 Decision: the owner roadmap BTC_DECISION_ENGINE_BUILD_ROADMAP_2026-12-05 is the plan of record. Only ENG-000 (the documentation baseline in this pull request) is authorised; ENG-020 and later stages need the explicit approval of the owner after this pull request is reviewed. The roadmap file itself is not stored in this public repository until the owner decides (OD-12). This pull request changes no code, strategy, risk, adapter, workflow or execution.
 Status: PROPOSED until the owner merges the pull request
+
+## Addendum 2026-12-06 - status of D-022
+D-022 (roadmap adopted as plan of record, stage-gated) is merged in main with pull request #6 (merge commit 721e84b). Status now: MERGED. It authorised ENG-000 only.
+
+## D-023 - Controlling engineering prompt: stage order and Telegram freeze
+Decision: the engineering prompt of 2026-12-06 is the controlling instruction for this repository. The two existing Telegram paths (alerts v2 and the daily trend alert) and their records are frozen: no signal definition, threshold, timeframe, data source, schedule, message, state machine, CSV schema or historical record changes without a separate explicit owner authorisation, and any v3 first runs in shadow mode without sending messages. Stage order: ENG-000, ENG-010, ENG-020 and so on, each needing explicit owner approval; this supersedes the pull-request order of the roadmap table. This pull request is documentation only (see docs/TELEGRAM_PATHS_AND_FREEZE.md).
+Status: PROPOSED until the owner merges the pull request
