@@ -31,6 +31,7 @@ from src.contracts import (
 )
 
 T0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+SEC = timedelta(seconds=1)
 H64 = "a" * 64
 H40 = "b" * 40
 NAIVE = datetime(2026, 12, 1, 11, 0)
@@ -51,6 +52,13 @@ def candle(**kw):
     )
     base.update(kw)
     return Candle(**base)
+
+
+def older_candle(**kw):
+    base = dict(open_time=T0 - timedelta(hours=2), close_time=T0 - timedelta(hours=1),
+                event_time=T0 - timedelta(hours=1), received_at=T0 - timedelta(hours=1))
+    base.update(kw)
+    return candle(**base)
 
 
 def deriv(**kw):
@@ -82,11 +90,8 @@ def quality(**kw):
 
 
 def snap(**kw):
-    c1 = candle(open_time=T0 - timedelta(hours=2), close_time=T0 - timedelta(hours=1),
-                received_at=T0 - timedelta(hours=1))
-    c2 = candle()
-    base = dict(as_of_time_utc=T0, candles={"1h": [c1, c2]}, derivatives=[deriv()], quality=quality(),
-                input_hash=H64, raw_data_hashes=[H64])
+    base = dict(as_of_time_utc=T0, candles={"1h": [older_candle(), candle()]}, derivatives=[deriv()],
+                quality=quality(), input_hash=H64, raw_data_hashes=[H64])
     base.update(kw)
     return MarketSnapshot(**base)
 
@@ -113,6 +118,13 @@ def policy(**kw):
     return StrategyPolicy(**base)
 
 
+def short_policy(**kw):
+    base = dict(allowed_sides=[Side.SHORT], valid_regimes=[MarketRegime.TREND_DOWN],
+                short_approval_ref="OWNER-APPROVAL-1")
+    base.update(kw)
+    return policy(**base)
+
+
 def long_decision(**kw):
     base = dict(
         decision_id="d-1", decision_time_utc=T0, as_of_time_utc=T0, engine_version="0.3", git_sha=H40,
@@ -120,8 +132,8 @@ def long_decision(**kw):
         market_status=MarketStatus.TRADEABLE, market_regime=MarketRegime.TREND_UP,
         directional_bias=DirectionalBias.BULLISH, setup_status=SetupStatus.VALID_LONG,
         final_decision=FinalDecision.LONG, evidence=[evidence()], conflicts=[], warnings=[],
-        reasons=["setup valid"], strategy_id="trend_v1", strategy_version="1", policy_hash=H64,
-        policy_status=PolicyStatus.PASS,
+        reasons=["setup valid"], policy=policy(), strategy_id="trend_v1", strategy_version="1",
+        policy_hash=H64, policy_status=PolicyStatus.PASS,
     )
     base.update(kw)
     return Decision(**base)
@@ -129,7 +141,8 @@ def long_decision(**kw):
 
 def short_decision(**kw):
     base = dict(directional_bias=DirectionalBias.BEARISH, setup_status=SetupStatus.VALID_SHORT,
-                final_decision=FinalDecision.SHORT, market_regime=MarketRegime.TREND_DOWN)
+                final_decision=FinalDecision.SHORT, market_regime=MarketRegime.TREND_DOWN,
+                evidence=[evidence(directional_state=DirectionalState.BEAR)], policy=short_policy())
     base.update(kw)
     return long_decision(**base)
 
@@ -139,7 +152,7 @@ def no_trade(**kw):
         data_status=DataStatus.INVALID, market_status=MarketStatus.UNKNOWN, market_regime=MarketRegime.UNKNOWN,
         directional_bias=DirectionalBias.NOT_ASSESSED, setup_status=SetupStatus.NO_ENTRY,
         final_decision=FinalDecision.NO_TRADE, evidence=[], raw_data_hashes=[], reasons=["data not valid"],
-        strategy_id=None, strategy_version=None, policy_hash=None, policy_status=None,
+        policy=None, strategy_id=None, strategy_version=None, policy_hash=None, policy_status=None,
     )
     base.update(kw)
     return long_decision(**base)
@@ -273,8 +286,8 @@ def test_invalid_books_are_rejected(kw, pattern):
 def test_quality_report_rules():
     assert quality().data_status is DataStatus.VALID
     assert quality(data_status=DataStatus.STALE, reasons=["no update for 3 intervals"]).reasons == ("no update for 3 intervals",)
-    rejects(DataQualityReport, "reason", **{**dict(data_status=DataStatus.INVALID, reasons=[], checked_at=T0,
-                                                   per_source_age_ms={}, missing_rows=0, duplicate_rows=0)})
+    rejects(DataQualityReport, "reason", **dict(data_status=DataStatus.INVALID, reasons=[], checked_at=T0,
+                                                per_source_age_ms={}, missing_rows=0, duplicate_rows=0))
     rejects(quality, "missing_rows", missing_rows=2)
     rejects(quality, "per_source_age_ms", per_source_age_ms={"x": -1.0})
     rejects(quality, "clock_skew_ms", clock_skew_ms=float("nan"))
@@ -295,11 +308,10 @@ def test_snapshot_accepts_a_book_received_before_the_cutoff():
 
 
 def test_snapshot_rejections():
-    c1 = candle(open_time=T0 - timedelta(hours=2), close_time=T0 - timedelta(hours=1), received_at=T0 - timedelta(hours=1))
-    c2 = candle()
+    c1, c2 = older_candle(), candle()
     rejects(snap, "open candle", candles={"1h": [candle(is_closed=False)]})
     rejects(snap, "closes after", as_of_time_utc=T0 - timedelta(minutes=30))
-    rejects(snap, "received after", candles={"1h": [c1, candle(received_at=T0 + timedelta(seconds=1))]})
+    rejects(snap, "received after", candles={"1h": [c1, candle(received_at=T0 + SEC)]})
     rejects(snap, "strictly increasing", candles={"1h": [c2, c1]})
     rejects(snap, "strictly increasing", candles={"1h": [c2, c2]})
     rejects(snap, "timeframe", candles={"4h": [c1, c2]})
@@ -307,14 +319,61 @@ def test_snapshot_rejections():
     rejects(snap, "at least one candle", candles={"1h": []})
     rejects(snap, "naive", as_of_time_utc=datetime(2026, 12, 1, 12, 0))
     rejects(snap, "raw_data_hashes", raw_data_hashes=[])
-    rejects(snap, "received after", derivatives=[deriv(received_at=T0 + timedelta(seconds=1))])
-    rejects(snap, "received after", order_book=book(received_at=T0 + timedelta(seconds=1)))
+    rejects(snap, "received after", derivatives=[deriv(received_at=T0 + SEC)])
+    rejects(snap, "received after", order_book=book(received_at=T0 + SEC))
     rejects(snap, "Candle", candles={"1h": ["not a candle"]})
 
 
 def test_snapshot_without_raw_hashes_is_allowed_only_when_data_is_not_valid():
     q = quality(data_status=DataStatus.INCOMPLETE, reasons=["missing candle"], missing_rows=1)
     assert snap(quality=q, raw_data_hashes=[]).raw_data_hashes == ()
+
+
+def test_snapshot_rejects_future_event_times():
+    c1 = older_candle()
+    rejects(snap, "event_time", candles={"1h": [c1, candle(event_time=T0 + SEC)]})
+    rejects(snap, "event_time", derivatives=[deriv(event_time=T0 + SEC)])
+    rejects(snap, "event_time", order_book=book(event_time=T0 + SEC))
+
+
+def test_historical_snapshot_keeps_event_and_receive_time_apart():
+    c1 = older_candle(received_at=T0 - timedelta(minutes=50))
+    s = snap(as_of_time_utc=T0 + timedelta(hours=3), candles={"1h": [c1, candle()]})
+    assert s.candles_for("1h")[0].event_time == T0 - timedelta(hours=1)
+    assert s.candles_for("1h")[0].received_at == T0 - timedelta(minutes=50)
+
+
+def test_validation_may_finish_after_the_data_cutoff():
+    assert snap(quality=quality(checked_at=T0 + timedelta(hours=1))).quality.checked_at > T0
+
+
+def test_a_valid_snapshot_needs_candle_data():
+    rejects(snap, "needs candle data", candles={})
+
+
+def test_a_valid_snapshot_cannot_contain_non_valid_components():
+    c1 = older_candle()
+    rejects(snap, "inside a VALID snapshot", candles={"1h": [older_candle(quality_status=DataStatus.STALE), candle()]})
+    rejects(snap, "inside a VALID snapshot", candles={"1h": [c1, candle(quality_status=DataStatus.INVALID)]})
+    rejects(snap, "inside a VALID snapshot", derivatives=[deriv(quality_status=DataStatus.STALE)])
+    rejects(snap, "inside a VALID snapshot", derivatives=[deriv(quality_status=DataStatus.INVALID)])
+    rejects(snap, "inside a VALID snapshot",
+            order_book=book(quality_status=DataStatus.INCOMPLETE, is_snapshot_complete=False))
+
+
+def test_a_non_valid_snapshot_may_carry_non_valid_components_and_no_candles():
+    q = quality(data_status=DataStatus.INCOMPLETE, reasons=["stale and incomplete inputs"], missing_rows=1)
+    s = snap(quality=q, raw_data_hashes=[],
+             candles={"1h": [older_candle(quality_status=DataStatus.STALE), candle(quality_status=DataStatus.INVALID)]},
+             derivatives=[deriv(quality_status=DataStatus.STALE)],
+             order_book=book(quality_status=DataStatus.INCOMPLETE, is_snapshot_complete=False))
+    assert s.quality.data_status is DataStatus.INCOMPLETE
+    assert snap(quality=q, raw_data_hashes=[], candles={}).candles == ()
+
+
+def test_optional_components_may_be_absent_in_a_valid_snapshot():
+    s = snap(derivatives=[], order_book=None)
+    assert s.derivatives == () and s.order_book is None
 
 
 # ---------------------------------------------------------------- evidence
@@ -389,7 +448,7 @@ def test_policy_that_is_not_pass_may_be_empty():
     assert policy(status=PolicyStatus.INCONCLUSIVE, allowed_sides=[], valid_regimes=[]).allowed_sides == ()
 
 
-# ---------------------------------------------------------------- decision
+# ---------------------------------------------------------------- decision: basics
 
 
 def test_valid_decisions():
@@ -403,8 +462,8 @@ def test_valid_decisions():
 
 
 def test_policy_disabled_gives_no_trade_even_with_a_valid_setup():
-    d = long_decision(final_decision=FinalDecision.NO_TRADE, policy_status=PolicyStatus.FAIL,
-                      reasons=["policy disabled"])
+    d = long_decision(final_decision=FinalDecision.NO_TRADE, policy=policy(status=PolicyStatus.FAIL),
+                      policy_status=PolicyStatus.FAIL, reasons=["policy disabled"])
     assert d.setup_status is SetupStatus.VALID_LONG and d.final_decision is FinalDecision.NO_TRADE
 
 
@@ -423,9 +482,7 @@ DECISION_BAD = [
     ("long_wrong_setup", dict(setup_status=SetupStatus.VALID_SHORT), "setup_status"),
     ("long_not_tradeable", dict(market_status=MarketStatus.NOT_TRADEABLE), "market_status"),
     ("long_bearish_bias", dict(directional_bias=DirectionalBias.BEARISH), "directional_bias"),
-    ("long_without_policy", dict(strategy_id=None, strategy_version=None, policy_hash=None, policy_status=None), "policy"),
-    ("long_policy_inconclusive", dict(policy_status=PolicyStatus.INCONCLUSIVE), "policy_status"),
-    ("decision_before_as_of", dict(decision_time_utc=T0 - timedelta(seconds=1)), "decision_time_utc"),
+    ("decision_before_as_of", dict(decision_time_utc=T0 - SEC), "decision_time_utc"),
     ("bad_git_sha", dict(git_sha="abc"), "git_sha"),
     ("valid_data_without_raw_hashes", dict(raw_data_hashes=[]), "raw_data_hashes"),
     ("evidence_not_an_item", dict(evidence=["x"]), "EvidenceItem"),
@@ -438,43 +495,163 @@ def test_invalid_decisions_are_rejected(kw, pattern):
     rejects(long_decision, pattern, **kw)
 
 
-def test_short_contradicting_bias_is_rejected():
-    rejects(short_decision, "directional_bias", directional_bias=DirectionalBias.BULLISH)
-
-
 def test_missing_data_is_never_neutral_in_a_decision():
     rejects(no_trade, "NOT_ASSESSED", directional_bias=DirectionalBias.NEUTRAL)
     rejects(no_trade, "setup_status", setup_status=SetupStatus.VALID_LONG)
     rejects(no_trade, "data_status", final_decision=FinalDecision.LONG)
 
 
-# ---------------------------------------------------------------- architecture
+# ---------------------------------------------------------------- decision: correction A (policy link)
+
+
+POLICY_LINK_BAD = [
+    ("side_not_permitted", dict(policy=policy(allowed_sides=[Side.SHORT], short_approval_ref="X")), "policy:"),
+    ("regime_not_permitted", dict(policy=policy(valid_regimes=[MarketRegime.RANGE])), "policy:"),
+    ("status_fail", dict(policy=policy(status=PolicyStatus.FAIL), policy_status=PolicyStatus.FAIL), "policy:"),
+    ("status_inconclusive",
+     dict(policy=policy(status=PolicyStatus.INCONCLUSIVE), policy_status=PolicyStatus.INCONCLUSIVE), "policy:"),
+    ("policy_expired_at_decision_time", dict(policy=policy(expires_at=T0)), "policy:"),
+    ("strategy_id_mismatch", dict(strategy_id="other"), "strategy_id"),
+    ("strategy_version_mismatch", dict(strategy_version="2"), "strategy_version"),
+    ("policy_status_mismatch", dict(policy_status=PolicyStatus.FAIL), "policy_status"),
+    ("strategy_fields_without_the_object", dict(policy=None), "policy"),
+    ("policy_is_only_a_string", dict(policy="PASS"), "policy"),
+    ("missing_policy_hash", dict(policy_hash=None), "policy_hash"),
+]
+
+
+@pytest.mark.parametrize("kw,pattern", [(c[1], c[2]) for c in POLICY_LINK_BAD], ids=[c[0] for c in POLICY_LINK_BAD])
+def test_a_directional_decision_must_match_the_real_policy(kw, pattern):
+    rejects(long_decision, pattern, **kw)
+
+
+def test_policy_expiry_is_judged_at_the_decision_time_not_only_at_the_data_cutoff():
+    rejects(long_decision, "policy:", decision_time_utc=T0 + timedelta(minutes=5),
+            policy=policy(expires_at=T0 + timedelta(minutes=1)))
+    assert long_decision(decision_time_utc=T0 + timedelta(minutes=5),
+                         policy=policy(expires_at=T0 + timedelta(minutes=10))).decision_time_utc > T0
+
+
+def test_a_short_decision_needs_a_policy_that_allows_short_and_the_regime():
+    assert short_decision().policy.allowed_sides == (Side.SHORT,)
+    rejects(short_decision, "policy:", policy=policy())
+    rejects(short_decision, "policy:", policy=short_policy(valid_regimes=[MarketRegime.RANGE]))
+
+
+def test_identity_fields_are_taken_from_the_policy_object():
+    d = long_decision(strategy_id=None, strategy_version=None, policy_status=None)
+    assert d.strategy_id == "trend_v1" and d.strategy_version == "1" and d.policy_status is PolicyStatus.PASS
+
+
+def test_strategy_fields_without_a_policy_object_are_rejected_even_for_no_trade():
+    rejects(no_trade, "policy", strategy_id="trend_v1")
+    rejects(no_trade, "policy", policy_hash=H64)
+    rejects(no_trade, "policy", policy_status=PolicyStatus.PASS)
+
+
+# ---------------------------------------------------------------- decision: correction B (bias)
+
+
+@pytest.mark.parametrize("bias", [DirectionalBias.NEUTRAL, DirectionalBias.NOT_ASSESSED, DirectionalBias.BEARISH])
+def test_long_requires_a_bullish_bias(bias):
+    rejects(long_decision, "directional_bias", directional_bias=bias)
+
+
+@pytest.mark.parametrize("bias", [DirectionalBias.NEUTRAL, DirectionalBias.NOT_ASSESSED, DirectionalBias.BULLISH])
+def test_short_requires_a_bearish_bias(bias):
+    rejects(short_decision, "directional_bias", directional_bias=bias)
+
+
+def test_matching_bias_is_accepted():
+    assert long_decision().directional_bias is DirectionalBias.BULLISH
+    assert short_decision().directional_bias is DirectionalBias.BEARISH
+
+
+@pytest.mark.parametrize("bias", list(DirectionalBias))
+def test_no_trade_is_valid_with_every_bias_when_the_data_is_valid(bias):
+    d = long_decision(final_decision=FinalDecision.NO_TRADE, setup_status=SetupStatus.NO_ENTRY,
+                      directional_bias=bias, reasons=["no valid setup"])
+    assert d.directional_bias is bias
+
+
+# ---------------------------------------------------------------- decision: corrections D and E (time, evidence)
+
+
+EVIDENCE_NEEDED = [
+    ("no_evidence", dict(evidence=[])),
+    ("only_opposite_evidence", dict(evidence=[evidence(directional_state=DirectionalState.BEAR)])),
+    ("only_informational_evidence",
+     dict(evidence=[evidence(directional_state=DirectionalState.INFORMATIONAL, value=None, source_refs=[])])),
+    ("only_unavailable_evidence",
+     dict(evidence=[evidence(directional_state=DirectionalState.UNAVAILABLE, value=None, quality=DataStatus.STALE)])),
+]
+
+
+@pytest.mark.parametrize("kw", [c[1] for c in EVIDENCE_NEEDED], ids=[c[0] for c in EVIDENCE_NEEDED])
+def test_long_needs_valid_bullish_evidence(kw):
+    rejects(long_decision, "evidence:", **kw)
+
+
+def test_short_needs_valid_bearish_evidence():
+    rejects(short_decision, "evidence:", evidence=[])
+    rejects(short_decision, "evidence:", evidence=[evidence()])
+
+
+def test_directional_evidence_cannot_be_stale_or_invalid():
+    rejects(evidence, "VALID", quality=DataStatus.STALE)
+    rejects(evidence, "VALID", quality=DataStatus.INVALID)
+
+
+def test_conflicting_evidence_is_kept_and_listed():
+    d = long_decision(evidence=[evidence(), evidence(directional_state=DirectionalState.BEAR, feature_name="rsi")],
+                      conflicts=["price trend versus momentum"])
+    assert len(d.evidence) == 2 and d.conflicts == ("price trend versus momentum",)
+
+
+def test_evidence_must_not_come_from_the_future():
+    rejects(long_decision, "look-ahead", evidence=[evidence(event_time=T0 + SEC)])
+    rejects(long_decision, "look-ahead", evidence=[evidence(received_at=T0 + SEC)])
+    rejects(no_trade, "look-ahead", evidence=[evidence(event_time=T0 + SEC)])
+
+
+def test_historical_evidence_with_correct_times_is_accepted():
+    d = long_decision(evidence=[evidence(event_time=T0 - timedelta(hours=1), received_at=T0 - timedelta(minutes=59))])
+    assert d.evidence[0].event_time < d.as_of_time_utc
+
+
+# ---------------------------------------------------------------- architecture (a regression guard, not a sandbox)
 
 
 ALLOWED_IMPORTS = {"__future__", "collections", "dataclasses", "datetime", "enum", "math", "numbers", "re", "typing"}
+INTERNAL_MODULES = {"base", "enums", "market_types", "decision_types"}
 FORBIDDEN_CALL_NAMES = {"open", "eval", "exec", "compile", "__import__"}
 FORBIDDEN_ATTRS = {"now", "utcnow", "today", "environ", "getenv", "urlopen", "system", "popen"}
 
 
-def contract_files():
-    pkg = Path(__file__).resolve().parent.parent / "src" / "contracts"
-    return sorted(pkg.glob("*.py"))
+def import_violations(source):
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] not in ALLOWED_IMPORTS:
+                    found.append(f"line {node.lineno}: import {alias.name}")
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                if (node.module or "").split(".")[0] not in ALLOWED_IMPORTS:
+                    found.append(f"line {node.lineno}: from {node.module} import")
+            elif node.level == 1:
+                if node.module is None:
+                    for alias in node.names:
+                        if alias.name not in INTERNAL_MODULES:
+                            found.append(f"line {node.lineno}: from . import {alias.name}")
+                elif node.module not in INTERNAL_MODULES:
+                    found.append(f"line {node.lineno}: from .{node.module} import")
+            else:
+                found.append(f"line {node.lineno}: relative import leaves the package (level {node.level})")
+    return found
 
 
-def test_contracts_import_only_the_standard_library_subset():
-    files = contract_files()
-    assert len(files) >= 5
-    for f in files:
-        tree = ast.parse(f.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    assert alias.name.split(".")[0] in ALLOWED_IMPORTS, f"{f.name} imports {alias.name}"
-            elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                assert (node.module or "").split(".")[0] in ALLOWED_IMPORTS, f"{f.name} imports {node.module}"
-
-
-def violations(source):
+def call_violations(source):
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_ATTRS:
@@ -484,14 +661,84 @@ def violations(source):
     return found
 
 
-def test_the_detector_itself_catches_violations():
-    assert violations("import datetime\nx = datetime.datetime.now()")
-    assert violations("import os\nx = os.environ['A']")
-    assert violations("x = open('f')")
-    assert violations("x = 1\n") == []
-    assert violations("x = a.timestamp()") == []
+IMPORT_OK = [
+    "from .base import ContractError",
+    "from .enums import DataStatus",
+    "from . import enums",
+    "from __future__ import annotations",
+    "import math",
+    "from collections.abc import Sequence",
+    "from datetime import datetime",
+]
+IMPORT_BAD = [
+    "from ..data import load_all",
+    "from .. import data",
+    "from ...src import x",
+    "from . import data",
+    "from .data import x",
+    "from .base.sub import x",
+    "import requests",
+    "import os",
+    "from os import environ",
+    "from src.data import load_all",
+    "import src.data",
+    "import urllib.request",
+    "from pandas import DataFrame",
+    "import importlib",
+]
+CALL_BAD = [
+    "import datetime\nx = datetime.datetime.now()",
+    "import datetime\nx = datetime.datetime.utcnow()",
+    "import datetime\nx = datetime.date.today()",
+    "import os\nx = os.environ['A']",
+    "import os\nx = os.getenv('A')",
+    "import urllib.request\nx = urllib.request.urlopen('u')",
+    "import os\nos.system('ls')",
+    "import os\nx = os.popen('ls')",
+    "x = open('f')",
+    "x = eval('1')",
+    "exec('1')",
+    "x = compile('1', 'f', 'eval')",
+    "x = __import__('os')",
+]
+CALL_OK = ["x = a.timestamp()", "import re\nx = re.compile('a')", "x = 1\n"]
+
+
+@pytest.mark.parametrize("source", IMPORT_OK)
+def test_allowed_imports_pass_the_detector(source):
+    assert import_violations(source) == []
+
+
+@pytest.mark.parametrize("source", IMPORT_BAD)
+def test_forbidden_imports_are_caught_including_parent_level_relative_imports(source):
+    assert import_violations(source) != []
+
+
+@pytest.mark.parametrize("source", CALL_BAD)
+def test_every_forbidden_call_category_is_caught(source):
+    assert call_violations(source) != []
+
+
+@pytest.mark.parametrize("source", CALL_OK)
+def test_harmless_code_passes_the_call_detector(source):
+    assert call_violations(source) == []
+
+
+def contract_files():
+    pkg = Path(__file__).resolve().parent.parent / "src" / "contracts"
+    return sorted(pkg.glob("*.py"))
+
+
+def test_contract_package_files_are_present():
+    names = {f.stem for f in contract_files()}
+    assert {"__init__", "base", "enums", "market_types", "decision_types"} <= names
+
+
+def test_contracts_import_only_the_standard_library_subset_and_their_own_modules():
+    for f in contract_files():
+        assert import_violations(f.read_text(encoding="utf-8")) == [], f.name
 
 
 def test_contracts_do_not_read_the_clock_the_network_or_the_environment():
     for f in contract_files():
-        assert violations(f.read_text(encoding="utf-8")) == [], f.name
+        assert call_violations(f.read_text(encoding="utf-8")) == [], f.name

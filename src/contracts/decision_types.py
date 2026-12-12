@@ -159,10 +159,11 @@ class Decision:
     conflicts: tuple[str, ...]
     warnings: tuple[str, ...]
     reasons: tuple[str, ...]
-    strategy_id: str | None
-    strategy_version: str | None
-    policy_hash: str | None
-    policy_status: PolicyStatus | None
+    policy: StrategyPolicy | None = None
+    strategy_id: str | None = None
+    strategy_version: str | None = None
+    policy_hash: str | None = None
+    policy_status: PolicyStatus | None = None
     confidence: None = None
     executable: bool = False
 
@@ -188,11 +189,33 @@ class Decision:
         for i, item in enumerate(evidence):
             if not isinstance(item, EvidenceItem):
                 raise ContractError(f"evidence[{i}]: must be an EvidenceItem")
+            if item.event_time > as_of:
+                raise ContractError(f"evidence[{i}]: event_time is after as_of_time_utc (look-ahead)")
+            if item.received_at > as_of:
+                raise ContractError(f"evidence[{i}]: received_at is after as_of_time_utc (look-ahead)")
         reasons = texts(self.reasons, "reasons")
-        policy_status = None if self.policy_status is None else member(self.policy_status, PolicyStatus, "policy_status")
-        strategy_id = None if self.strategy_id is None else text(self.strategy_id, "strategy_id")
-        strategy_version = None if self.strategy_version is None else text(self.strategy_version, "strategy_version")
-        policy_hash = None if self.policy_hash is None else sha256_hex(self.policy_hash, "policy_hash")
+
+        policy = self.policy
+        if policy is not None and not isinstance(policy, StrategyPolicy):
+            raise ContractError("policy: must be a StrategyPolicy or None")
+        if policy is None:
+            named = (self.strategy_id, self.strategy_version, self.policy_hash, self.policy_status)
+            if any(v is not None for v in named):
+                raise ContractError(
+                    "policy: strategy fields without the StrategyPolicy object are rejected; "
+                    "a string cannot prove that a policy permits a decision")
+            strategy_id = strategy_version = policy_hash = policy_status = None
+        else:
+            strategy_id = policy.strategy_id if self.strategy_id is None else text(self.strategy_id, "strategy_id")
+            if strategy_id != policy.strategy_id:
+                raise ContractError("strategy_id: does not match the policy object")
+            strategy_version = policy.version if self.strategy_version is None else text(self.strategy_version, "strategy_version")
+            if strategy_version != policy.version:
+                raise ContractError("strategy_version: does not match the policy object")
+            policy_status = policy.status if self.policy_status is None else member(self.policy_status, PolicyStatus, "policy_status")
+            if policy_status != policy.status:
+                raise ContractError("policy_status: does not match the policy object")
+            policy_hash = sha256_hex(self.policy_hash, "policy_hash")
 
         if data != DataStatus.VALID:
             if final != FinalDecision.NO_TRADE:
@@ -208,18 +231,28 @@ class Decision:
             if not reasons:
                 raise ContractError("reasons: NO_TRADE needs at least one reason")
         else:
-            needed = SetupStatus.VALID_LONG if final == FinalDecision.LONG else SetupStatus.VALID_SHORT
-            if setup != needed:
-                raise ContractError(f"setup_status: {final.value} requires {needed.value}")
+            side = Side.LONG if final == FinalDecision.LONG else Side.SHORT
+            needed_setup = SetupStatus.VALID_LONG if side == Side.LONG else SetupStatus.VALID_SHORT
+            if setup != needed_setup:
+                raise ContractError(f"setup_status: {final.value} requires {needed_setup.value}")
             if market != MarketStatus.TRADEABLE:
                 raise ContractError("market_status: a directional decision requires TRADEABLE")
-            opposite = DirectionalBias.BEARISH if final == FinalDecision.LONG else DirectionalBias.BULLISH
-            if bias == opposite:
-                raise ContractError("directional_bias: contradicts the final decision")
-            if not (strategy_id and strategy_version and policy_hash):
-                raise ContractError("policy: a directional decision needs strategy_id, strategy_version and policy_hash")
-            if policy_status != PolicyStatus.PASS:
-                raise ContractError("policy_status: a directional decision requires a PASS policy")
+            needed_bias = DirectionalBias.BULLISH if side == Side.LONG else DirectionalBias.BEARISH
+            if bias != needed_bias:
+                raise ContractError(
+                    f"directional_bias: {final.value} requires {needed_bias.value}; "
+                    "NEUTRAL, NOT_ASSESSED and the opposite bias cannot support it")
+            if policy is None:
+                raise ContractError("policy: a directional decision needs the StrategyPolicy it was checked against")
+            if not policy.permits(side, regime, decided):
+                raise ContractError(
+                    "policy: the policy object does not permit this side, market regime or time "
+                    "(status PASS, expiry, allowed sides and regimes are checked on the policy itself)")
+            wanted = DirectionalState.BULL if side == Side.LONG else DirectionalState.BEAR
+            if not any(item.directional_state == wanted for item in evidence):
+                raise ContractError(
+                    f"evidence: a {final.value} decision needs at least one VALID {wanted.value} evidence item "
+                    "inside the data cutoff")
 
         assign(
             self,
@@ -241,6 +274,7 @@ class Decision:
             conflicts=texts(self.conflicts, "conflicts"),
             warnings=texts(self.warnings, "warnings"),
             reasons=reasons,
+            policy=policy,
             strategy_id=strategy_id,
             strategy_version=strategy_version,
             policy_hash=policy_hash,

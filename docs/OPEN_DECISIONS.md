@@ -35,3 +35,10 @@ Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions; each needs the
 | OD-27 | Independent review of the ENG-000 documents | pull requests #6, #7 and the report pull request were written by the same assistant that wrote the code | a separate reviewer reads them | Owner |
 
 Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull request #8: ENG-010 (contracts) before ENG-020 (correctness fixes). Each later stage still needs approval.
+
+## Additions 2026-12-12 (independent review of PR #9)
+| ID | Question | Evidence | Proposal (not decided) | Decider |
+|---|---|---|---|---|
+| OD-28 | Minimum Python version | src/contracts uses dataclass slots and kw_only (Python 3.10 or newer); the environment is 3.13.7; no minimum is declared in README or requirements (E-46) | declare a minimum of 3.10 or higher in README and in a CI workflow; those files are outside the pull request that raised this | Owner |
+| OD-29 | Where policy authorisation is finally enforced | ENG-010 requires the StrategyPolicy object in every directional Decision and calls permits(); policy_hash is checked for form only until canonical hashing (ENG-040); the choice and approval of the policy belong to the Lab gate and ENG-080 | accept this split; revisit at ENG-080 | Owner |
+| OD-30 | Strictness of the direction rules | LONG needs BULLISH, SHORT needs BEARISH, at least one VALID evidence item in the same direction, all evidence inside the data cutoff (E-41, E-44) | accept now; a strategy that needs another rule requires contract v2 with owner approval | Owner |

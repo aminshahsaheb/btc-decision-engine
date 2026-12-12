@@ -283,6 +283,9 @@ class MarketSnapshot:
 
     def __post_init__(self) -> None:
         as_of = utc(self.as_of_time_utc, "as_of_time_utc")
+        if not isinstance(self.quality, DataQualityReport):
+            raise ContractError("quality: must be a DataQualityReport")
+        valid = self.quality.data_status == DataStatus.VALID
         groups = []
         for tf, seq in pair_items(self.candles, "candles"):
             if tf not in TIMEFRAME_SECONDS:
@@ -301,30 +304,42 @@ class MarketSnapshot:
                     raise ContractError(f"{where}: an open candle cannot be used")
                 if c.close_time > as_of:
                     raise ContractError(f"{where}: closes after the decision cutoff")
+                if c.event_time > as_of:
+                    raise ContractError(f"{where}: event_time is after the decision cutoff")
                 if c.received_at > as_of:
                     raise ContractError(f"{where}: received after the decision cutoff")
+                if valid and c.quality_status != DataStatus.VALID:
+                    raise ContractError(f"{where}: quality_status {c.quality_status.value} inside a VALID snapshot")
                 if last_open is not None and c.open_time <= last_open:
                     raise ContractError(f"{where}: open_time must be strictly increasing")
                 last_open = c.open_time
             groups.append((tf, rows))
+        if valid and not groups:
+            raise ContractError("candles: a VALID snapshot needs candle data")
         if isinstance(self.derivatives, (str, bytes)) or not isinstance(self.derivatives, Sequence):
             raise ContractError("derivatives: must be a list or tuple")
         derivs = tuple(self.derivatives)
         for i, d in enumerate(derivs):
             if not isinstance(d, DerivativeObservation):
                 raise ContractError(f"derivatives[{i}]: must be a DerivativeObservation")
+            if d.event_time > as_of:
+                raise ContractError(f"derivatives[{i}]: event_time is after the decision cutoff")
             if d.received_at > as_of:
                 raise ContractError(f"derivatives[{i}]: received after the decision cutoff")
+            if valid and d.quality_status != DataStatus.VALID:
+                raise ContractError(f"derivatives[{i}]: quality_status {d.quality_status.value} inside a VALID snapshot")
         book = self.order_book
         if book is not None:
             if not isinstance(book, OrderBookSnapshot):
                 raise ContractError("order_book: must be an OrderBookSnapshot or None")
+            if book.event_time > as_of:
+                raise ContractError("order_book: event_time is after the decision cutoff")
             if book.received_at > as_of:
                 raise ContractError("order_book: received after the decision cutoff")
-        if not isinstance(self.quality, DataQualityReport):
-            raise ContractError("quality: must be a DataQualityReport")
+            if valid and book.quality_status != DataStatus.VALID:
+                raise ContractError(f"order_book: quality_status {book.quality_status.value} inside a VALID snapshot")
         hashes = tuple(sha256_hex(h, f"raw_data_hashes[{i}]") for i, h in enumerate(self.raw_data_hashes))
-        if self.quality.data_status == DataStatus.VALID and not hashes:
+        if valid and not hashes:
             raise ContractError("raw_data_hashes: a VALID snapshot needs at least one raw data hash")
         assign(
             self,
