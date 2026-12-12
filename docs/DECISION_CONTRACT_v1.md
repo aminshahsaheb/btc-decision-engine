@@ -1,6 +1,6 @@
-# Decision contract v1 (DRAFT, not implemented)
+# Decision contract v1 (types implemented in src/contracts; the remaining parts are a draft)
 
-Status: DRAFT proposal derived from the owner's roadmap (sections 5.4, 6.6, 7 and 13). No code implements it. Field names are proposals.
+Status: DRAFT proposal derived from the owner's roadmap (sections 5.4, 6.6, 7 and 13). The types and construction checks exist in src/contracts (ENG-010) and are not connected to decide() or any runtime path. Field names follow the code where they differ from the first draft.
 
 **خلاصهٔ فارسی:** پیش‌نویس قرارداد تصمیم. تصمیم بدون policy نسخه‌دار صادر نمی‌شود و confidence تا قبل از کالیبراسیون مستقل خالی است.
 
@@ -29,3 +29,23 @@ strategy_id, version, allowed_sides, valid_regimes, entry and exit semantics, ma
 
 ## 6. Pipeline order
 Data Gate, Market Regime, Evidence Assessment, Conflict Assessment, Strategy Policy, Entry Validity, Final Decision, Journal.
+
+## Implementation note 2026-12-07 (ENG-010)
+Decision, EvidenceItem and StrategyPolicy exist in src/contracts (standard library only). They are not connected to decide(). Additions to this draft:
+- Decision has policy_status; LONG or SHORT requires a PASS policy plus strategy_id, strategy_version and policy_hash.
+- StrategyPolicy has short_approval_ref; SHORT in allowed_sides is rejected without it.
+- When data_status is not VALID the decision must be NO_TRADE with directional_bias NOT_ASSESSED and setup_status NO_ENTRY (missing is not neutral). The current decide() returns NEUTRAL in that case (see E-36); it is not changed in this stage.
+- confidence must be None and executable must be False; both are enforced at construction.
+
+## Corrections after the independent review of PR #9 (2026-12-12)
+Status: Decision, EvidenceItem and StrategyPolicy exist in src/contracts and are not connected to decide() or any runtime path. Python 3.10 or newer is required.
+
+Enforced at construction:
+- a directional Decision carries the StrategyPolicy object; policy.permits(side, market regime, decision_time_utc) must be true (status PASS, not expired at the decision time, side and regime allowed); strategy_id, strategy_version and policy_status must match the object; policy_hash is checked for form only;
+- fields that name a strategy without the policy object are rejected, for NO_TRADE as well; a string saying PASS is not proof;
+- LONG needs a BULLISH bias and SHORT a BEARISH bias; NEUTRAL, NOT_ASSESSED and the opposite bias cannot support a directional decision; this is a deliberate restriction, and a strategy that needs another rule requires contract v2 with the owner's approval;
+- a directional decision needs at least one VALID evidence item in its own direction; evidence of the opposite direction may be present (it is a conflict and must be listed in conflicts);
+- event_time and received_at of every evidence item must not be after as_of_time_utc;
+- earlier rules: confidence None, executable False, NO_TRADE needs a reason, NOT_ASSESSED when data is not valid.
+
+What this does NOT guarantee: that the policy is the right one or was approved (that is the Lab gate and ENG-080); that the evidence supports the decision (no evidence scoring exists); that the evidence items were computed from the snapshot (nothing links them to the input data yet); that policy_hash matches the policy (ENG-040); that conflicts are resolved (ENG-080). Claims that must not be made before those stages: that a Decision is authorised, proven or reproducible.

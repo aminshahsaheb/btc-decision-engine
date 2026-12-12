@@ -1,8 +1,8 @@
-# Data contract v1 (DRAFT, not implemented)
+# Data contract v1 (types implemented in src/contracts; the remaining parts are a draft)
 
-Status: DRAFT proposal derived from the owner's roadmap (sections 5.3 to 5.5 and tickets ENG-010, ENG-030, ENG-040). No code implements it. Field names are proposals. Before writing adapters, re-read the official exchange documents and pin their URL and revision date in a source record (not verified here).
+Status: DRAFT proposal derived from the owner's roadmap (sections 5.3 to 5.5 and tickets ENG-010, ENG-030, ENG-040). The types and construction checks exist in src/contracts (ENG-010); the checks listed as not implemented in the notes at the end do not. Field names follow the code where they differ from the first draft. Before writing adapters, re-read the official exchange documents and pin their URL and revision date in a source record (not verified here).
 
-**خلاصهٔ فارسی:** پیش‌نویس قرارداد داده. هنوز هیچ کدی آن را پیاده نکرده است.
+**خلاصهٔ فارسی:** قرارداد داده. نوع‌ها و بررسی‌های ساخت در src/contracts پیاده شده‌اند؛ بقیه هنوز پیش‌نویس است.
 
 ## 1. General rules
 - Every timestamp is UTC and timezone-aware; a naive timestamp is rejected.
@@ -34,3 +34,25 @@ as_of_time_utc, closed candles per timeframe, derivative observations, optional 
 
 ## 7. Hashing and replay
 Canonical serialization (sorted fields, fixed decimal representation, UTC ISO 8601, no NaN). Separate hashes for raw bytes and for normalized rows. A data_manifest per source: symbol, interval, count, start and end time, missing rows, hash, received range. Changing one effective OHLCV value must change the input hash; the same input, config and code must give the same output.
+
+## Implementation note 2026-12-07 (ENG-010)
+The types and checks of this draft exist in src/contracts (standard library only; tests in tests/test_contracts.py). They are NOT wired into decide(), the scheduler, the journal or any Telegram path. Differences from the draft above:
+- close_time of a candle is the exclusive end: open_time plus one timeframe (supported timeframes 1m, 5m, 15m, 1h, 4h, 1d).
+- Candle gains price_unit and volume_unit; prices are in the quote currency, volumes in the base asset.
+- OrderBookSnapshot: best_bid, best_ask and spread_bps are validated against the levels; a VALID snapshot must be complete; an empty side is not a snapshot.
+- MarketSnapshot rejects open candles, candles that close after the cutoff, and any data with received_at after as_of_time_utc. For archived history, received_at must be the time the value became knowable, never the download time.
+- Canonical serialization and hashing are NOT implemented (ENG-040); hash fields are only checked for the 64-character hexadecimal form.
+- Clock-skew, freshness limits and gap detection are not implemented (ENG-030).
+
+## Corrections after the independent review of PR #9 (2026-12-12)
+Status: the types and construction checks below exist in src/contracts; nothing else in this document is implemented. Python 3.10 or newer is required (dataclass slots and kw_only); the environment used is 3.13.7; no minimum is declared in the repository yet (OD-28).
+
+Enforced at construction:
+- every timestamp is timezone-aware UTC; NaN and infinity are rejected; prices are positive, volumes not negative, OHLC is consistent; a candle close_time is the exclusive end;
+- order book: level ordering, no crossed book, best bid, best ask and spread consistent with the levels, a VALID snapshot is complete;
+- MarketSnapshot: no open candle; event_time and received_at of every candle, derivative observation and order book must not be after as_of_time_utc (event time and receive time are kept apart; download time is never a receive time); a VALID snapshot needs candle data and every component it contains must itself be VALID; a snapshot that is not VALID may carry non-valid components (it states what is wrong); optional data is represented by absence;
+- DataQualityReport.checked_at is the time of the validation. It may be after as_of_time_utc, is not market information time, and is not compared with the cutoff.
+
+Not implemented here (ENG-030): which timeframes and sources a strategy requires, freshness limits per source, gap detection, clock-skew limits, cross-source conflict detection, alignment of timeframes.
+Not implemented here (ENG-040): canonical serialization and hashing; hash fields are checked only for form.
+Claims that must not be made before those stages: that a snapshot is complete for any strategy, that data is fresh, or that an input hash covers every effective value.
