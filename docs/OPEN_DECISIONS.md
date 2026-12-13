@@ -42,3 +42,10 @@ Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull re
 | OD-28 | Minimum Python version | src/contracts uses dataclass slots and kw_only (Python 3.10 or newer); the environment is 3.13.7; no minimum is declared in README or requirements (E-46) | declare a minimum of 3.10 or higher in README and in a CI workflow; those files are outside the pull request that raised this | Owner |
 | OD-29 | Where policy authorisation is finally enforced | ENG-010 requires the StrategyPolicy object in every directional Decision and calls permits(); policy_hash is checked for form only until canonical hashing (ENG-040); the choice and approval of the policy belong to the Lab gate and ENG-080 | accept this split; revisit at ENG-080 | Owner |
 | OD-30 | Strictness of the direction rules | LONG needs BULLISH, SHORT needs BEARISH, at least one VALID evidence item in the same direction, all evidence inside the data cutoff (E-41, E-44) | accept now; a strategy that needs another rule requires contract v2 with owner approval | Owner |
+
+## Additions 2026-12-12 (second independent review of PR #9)
+| ID | Question | Evidence | Proposal (not decided) | Decider |
+|---|---|---|---|---|
+| OD-31 | Order book continuity | a VALID order book now needs is_sequence_valid true (E-48); a single REST snapshot cannot be VALID | accept: such a book is marked UNSYNCED or left out; revisit at ENG-090 when the real adapter is known | Owner |
+| OD-32 | Reason codes of NO_TRADE | the code checks only that reasons are non-empty (E-51) | a closed list of reason codes belongs to ENG-080 | Owner |
+| OD-33 | Honesty of received_at | the contract cannot prove it (data contract, second review section) | source provenance and a trusted adapter in ENG-090 | Owner |

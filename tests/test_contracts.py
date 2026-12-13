@@ -76,7 +76,7 @@ def book(**kw):
         bids=[(100.0, 1.0), (99.9, 2.0)], asks=[(100.1, 1.5), (100.2, 1.0)], tick_size=0.1,
         quantity_unit="BTC", best_bid=100.0, best_ask=100.1, spread_bps=compute_spread_bps(100.0, 100.1),
         depth_notional_by_band={"25bps": 2500.0, "10bps": 1000.0}, is_snapshot_complete=True,
-        is_sequence_valid=False, quality_status=DataStatus.VALID, raw_hash=H64,
+        is_sequence_valid=True, quality_status=DataStatus.VALID, raw_hash=H64,
     )
     base.update(kw)
     return OrderBookSnapshot(**base)
@@ -269,6 +269,7 @@ BOOK_BAD = [
     ("spread_mismatch", dict(spread_bps=50.0), "spread_bps"),
     ("empty_bids", dict(bids=[]), "at least one"),
     ("valid_but_incomplete", dict(is_snapshot_complete=False), "complete"),
+    ("valid_without_sequence_continuity", dict(is_sequence_valid=False), "is_sequence_valid"),
     ("negative_sequence", dict(sequence_id=-1), "sequence_id"),
     ("zero_tick", dict(tick_size=0.0), "positive"),
     ("negative_band_depth", dict(depth_notional_by_band={"10bps": -1.0}), "negative"),
@@ -624,8 +625,10 @@ def test_historical_evidence_with_correct_times_is_accepted():
 
 ALLOWED_IMPORTS = {"__future__", "collections", "dataclasses", "datetime", "enum", "math", "numbers", "re", "typing"}
 INTERNAL_MODULES = {"base", "enums", "market_types", "decision_types"}
-FORBIDDEN_CALL_NAMES = {"open", "eval", "exec", "compile", "__import__"}
-FORBIDDEN_ATTRS = {"now", "utcnow", "today", "environ", "getenv", "urlopen", "system", "popen"}
+FORBIDDEN_NAMES = {"open", "eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr",
+                   "globals", "locals", "vars", "__builtins__"}
+FORBIDDEN_ATTRS = {"now", "utcnow", "today", "environ", "getenv", "urlopen", "system", "popen",
+                   "__import__", "__builtins__", "__dict__"}
 
 
 def import_violations(source):
@@ -652,12 +655,13 @@ def import_violations(source):
 
 
 def call_violations(source):
+    """Listed syntactic forms only: a regression guard, not a proof that no clock, file or network access exists."""
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_ATTRS:
             found.append(f"line {node.lineno}: .{node.attr}")
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_CALL_NAMES:
-            found.append(f"line {node.lineno}: {node.func.id}()")
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in FORBIDDEN_NAMES:
+            found.append(f"line {node.lineno}: {node.id}")
     return found
 
 
@@ -700,6 +704,13 @@ CALL_BAD = [
     "exec('1')",
     "x = compile('1', 'f', 'eval')",
     "x = __import__('os')",
+    "from datetime import datetime\nnow = getattr(datetime, 'now')\nx = now()",
+    "g = getattr\nx = g(1, 'a')",
+    "x = __builtins__['open']",
+    "from datetime import datetime\nx = datetime.__dict__['now']",
+    "x = vars(1)",
+    "x = globals()",
+    "setattr(a, 'b', 1)",
 ]
 CALL_OK = ["x = a.timestamp()", "import re\nx = re.compile('a')", "x = 1\n"]
 
@@ -715,7 +726,7 @@ def test_forbidden_imports_are_caught_including_parent_level_relative_imports(so
 
 
 @pytest.mark.parametrize("source", CALL_BAD)
-def test_every_forbidden_call_category_is_caught(source):
+def test_listed_forbidden_forms_are_caught_including_getattr_and_builtins_bypasses(source):
     assert call_violations(source) != []
 
 
@@ -742,3 +753,63 @@ def test_contracts_import_only_the_standard_library_subset_and_their_own_modules
 def test_contracts_do_not_read_the_clock_the_network_or_the_environment():
     for f in contract_files():
         assert call_violations(f.read_text(encoding="utf-8")) == [], f.name
+
+
+# ---------------------------------------------------------------- second review: corrections
+
+
+from src.contracts.decision_types import policy_permits  # noqa: E402
+
+
+def bad_policy_fields(**kw):
+    base = dict(
+        strategy_id="trend_v1", version="1", allowed_sides=[Side.SHORT], valid_regimes=[MarketRegime.TREND_DOWN],
+        entry_semantics="x", exit_semantics="y", max_holding_hours=72, round_trip_cost_pct=0.16,
+        preregistration_id="P", code_hash=H64, expires_at=T0 - timedelta(days=1), status=PolicyStatus.FAIL,
+        short_approval_ref="X",
+    )
+    base.update(kw)
+    return base
+
+
+def test_a_policy_subclass_that_overrides_permits_cannot_authorise_a_decision():
+    class Permissive(StrategyPolicy):
+        def permits(self, side, regime, at):
+            return True
+
+    bad = Permissive(**bad_policy_fields())
+    assert bad.permits(Side.LONG, MarketRegime.TREND_UP, T0) is True
+    rejects(long_decision, "exactly a StrategyPolicy", policy=bad)
+    rejects(policy_permits, "exactly a StrategyPolicy", policy=bad, side=Side.LONG,
+            regime=MarketRegime.TREND_UP, at=T0)
+
+
+def test_policy_permits_is_computed_from_the_fields_of_the_exact_type():
+    assert policy_permits(policy(), Side.LONG, MarketRegime.TREND_UP, T0) is True
+    assert policy_permits(StrategyPolicy(**bad_policy_fields()), Side.LONG, MarketRegime.TREND_UP, T0) is False
+
+
+def test_opposite_evidence_must_be_listed_as_a_conflict():
+    both = [evidence(), evidence(directional_state=DirectionalState.BEAR, feature_name="rsi")]
+    rejects(long_decision, "conflicts", evidence=both, conflicts=[])
+    assert long_decision(evidence=both, conflicts=["price trend versus momentum"]).conflicts
+    short_both = [evidence(directional_state=DirectionalState.BEAR), evidence(feature_name="rsi")]
+    rejects(short_decision, "conflicts", evidence=short_both, conflicts=[])
+    assert short_decision(evidence=short_both, conflicts=["x"]).conflicts == ("x",)
+
+
+def test_neutral_or_informational_evidence_is_not_a_conflict():
+    extra = evidence(directional_state=DirectionalState.NEUTRAL, feature_name="adx", value=12.0)
+    assert long_decision(evidence=[evidence(), extra], conflicts=[]).conflicts == ()
+
+
+def test_an_order_book_without_provable_continuity_cannot_be_valid():
+    rejects(book, "is_sequence_valid", is_sequence_valid=False)
+    assert book(is_sequence_valid=False, quality_status=DataStatus.UNSYNCED).quality_status is DataStatus.UNSYNCED
+
+
+def test_an_unsynced_book_cannot_sit_in_a_valid_snapshot_but_may_in_a_non_valid_one():
+    unsynced = book(is_sequence_valid=False, quality_status=DataStatus.UNSYNCED)
+    rejects(snap, "inside a VALID snapshot", order_book=unsynced)
+    q = quality(data_status=DataStatus.UNSYNCED, reasons=["order book without continuity"])
+    assert snap(quality=q, order_book=unsynced).order_book is unsynced

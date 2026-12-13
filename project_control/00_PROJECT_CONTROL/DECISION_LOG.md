@@ -143,3 +143,6 @@ Status: PROPOSED until the owner merges the pull request
 
 ## Addendum 2026-12-12 - D-024 corrections after the independent review of PR #9
 The pull request stays open and in draft. Corrections inside src/contracts and tests/test_contracts.py: Decision carries and checks the StrategyPolicy object; LONG needs BULLISH and SHORT needs BEARISH; a VALID MarketSnapshot needs candle data and only VALID components; event_time and received_at are checked against the data cutoff; directional decisions need VALID evidence in their direction; the import-boundary test covers relative imports. Documents corrected (headers, notes, Python 3.10 or newer). Open owner questions: OD-28 to OD-30 in docs/OPEN_DECISIONS.md. Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.
+
+## Addendum 2026-12-12 - D-024 second round of corrections
+After the second independent review of PR #9: exact-type policy check with a non-overridable authorisation function; VALID order books need continuity; opposite evidence needs a recorded conflict; the AST guard covers getattr and builtins bypasses and says what it does not prove; documents corrected. Open owner questions: OD-31 to OD-33. Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.

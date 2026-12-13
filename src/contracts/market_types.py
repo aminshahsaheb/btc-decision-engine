@@ -216,6 +216,11 @@ class OrderBookSnapshot:
         complete = boolean(self.is_snapshot_complete, "is_snapshot_complete")
         if quality == DataStatus.VALID and not complete:
             raise ContractError("is_snapshot_complete: a VALID snapshot must be complete")
+        sequence_ok = boolean(self.is_sequence_valid, "is_sequence_valid")
+        if quality == DataStatus.VALID and not sequence_ok:
+            raise ContractError(
+                "is_sequence_valid: a VALID order book needs provable continuity "
+                "(mark it UNSYNCED, or leave it out of the snapshot)")
         sequence_id = None if self.sequence_id is None else integer(self.sequence_id, "sequence_id", non_negative=True)
         assign(
             self,

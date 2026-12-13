@@ -132,11 +132,22 @@ class StrategyPolicy:
         )
 
     def permits(self, side: Side, regime: MarketRegime, at: datetime) -> bool:
-        side = member(side, Side, "side")
-        regime = member(regime, MarketRegime, "regime")
-        at = utc(at, "at")
-        return (self.status == PolicyStatus.PASS and at < self.expires_at
-                and side in self.allowed_sides and regime in self.valid_regimes)
+        return policy_permits(self, side, regime, at)
+
+
+def policy_permits(policy: StrategyPolicy, side: Side, regime: MarketRegime, at: datetime) -> bool:
+    """Authorisation computed straight from the policy fields.
+
+    Only the exact StrategyPolicy type is accepted, so a subclass cannot override the answer.
+    This proves nothing about who approved the policy (that is the research gate and ENG-080).
+    """
+    if type(policy) is not StrategyPolicy:
+        raise ContractError("policy: must be exactly a StrategyPolicy (subclasses are rejected)")
+    side = member(side, Side, "side")
+    regime = member(regime, MarketRegime, "regime")
+    at = utc(at, "at")
+    return (policy.status == PolicyStatus.PASS and at < policy.expires_at
+            and side in policy.allowed_sides and regime in policy.valid_regimes)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -196,8 +207,8 @@ class Decision:
         reasons = texts(self.reasons, "reasons")
 
         policy = self.policy
-        if policy is not None and not isinstance(policy, StrategyPolicy):
-            raise ContractError("policy: must be a StrategyPolicy or None")
+        if policy is not None and type(policy) is not StrategyPolicy:
+            raise ContractError("policy: must be exactly a StrategyPolicy or None (subclasses are rejected)")
         if policy is None:
             named = (self.strategy_id, self.strategy_version, self.policy_hash, self.policy_status)
             if any(v is not None for v in named):
@@ -244,7 +255,7 @@ class Decision:
                     "NEUTRAL, NOT_ASSESSED and the opposite bias cannot support it")
             if policy is None:
                 raise ContractError("policy: a directional decision needs the StrategyPolicy it was checked against")
-            if not policy.permits(side, regime, decided):
+            if not policy_permits(policy, side, regime, decided):
                 raise ContractError(
                     "policy: the policy object does not permit this side, market regime or time "
                     "(status PASS, expiry, allowed sides and regimes are checked on the policy itself)")
@@ -253,6 +264,10 @@ class Decision:
                 raise ContractError(
                     f"evidence: a {final.value} decision needs at least one VALID {wanted.value} evidence item "
                     "inside the data cutoff")
+            opposite_state = DirectionalState.BEAR if side == Side.LONG else DirectionalState.BULL
+            if any(item.directional_state == opposite_state for item in evidence) and not texts(self.conflicts, "conflicts"):
+                raise ContractError(
+                    "conflicts: evidence of the opposite direction is present and must be listed in conflicts")
 
         assign(
             self,

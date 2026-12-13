@@ -56,3 +56,7 @@ Enforced at construction:
 Not implemented here (ENG-030): which timeframes and sources a strategy requires, freshness limits per source, gap detection, clock-skew limits, cross-source conflict detection, alignment of timeframes.
 Not implemented here (ENG-040): canonical serialization and hashing; hash fields are checked only for form.
 Claims that must not be made before those stages: that a snapshot is complete for any strategy, that data is fresh, or that an input hash covers every effective value.
+
+## Second independent review of PR #9 (2026-12-12): corrections
+- An order book with quality_status VALID must also have is_sequence_valid true. A book without provable continuity (for example a single REST snapshot) must carry a non-VALID status such as UNSYNCED and cannot be part of a VALID MarketSnapshot; leave it out instead (optional data is represented by absence). This agrees with D-010: one snapshot gives no directional vote.
+- Trust boundary: the contract checks that event_time and received_at are not after as_of_time_utc, but it cannot prove that received_at is honest. A data source could record a late value with an early receive time. That needs source provenance and a trusted adapter (ENG-090). Do not claim "no look-ahead" for any data source because of these checks alone.

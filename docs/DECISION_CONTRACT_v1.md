@@ -9,7 +9,7 @@ family, feature_name, value, unit, directional_state (bull, bear, neutral, infor
 Evidence of one family (for example EMA, RSI, ADX as price and trend) is not counted as independent votes. Funding and open interest are one derivatives family.
 
 ## 2. Status fields kept apart
-- data_status: VALID, INVALID, STALE, INCOMPLETE, CONFLICTED
+- data_status: VALID, INVALID, STALE, INCOMPLETE, CONFLICTED, UNSYNCED
 - market_status: TRADEABLE, NOT_TRADEABLE, UNKNOWN
 - market_regime: TREND_UP, TREND_DOWN, RANGE, HIGH_VOL, UNKNOWN
 - directional_bias: BULLISH, BEARISH, NEUTRAL, NOT_ASSESSED
@@ -19,7 +19,7 @@ Bias alone is never an entry.
 
 ## 3. Decision
 decision_id, decision_time_utc, as_of_time_utc, engine_version, git_sha, config_hash, input_hash, raw_data_hashes, the status fields above, evidence[], conflicts[], warnings[], reasons[], strategy_id, strategy_version, policy_hash, confidence, executable.
-Invariants: confidence is None unless a valid independent calibration is recorded; executable is False until an adapter and an independent Risk Engine exist; a decision without a policy is not issued; every NO_TRADE carries a reason from: stale, insufficient, conflict, no setup, policy disabled, quality failure; a score is never shown as a probability.
+Invariants: confidence is None unless a valid independent calibration is recorded; executable is False until an adapter and an independent Risk Engine exist; a directional decision without a permitting StrategyPolicy object is not issued (a NO_TRADE may carry no policy); every NO_TRADE carries at least one non-empty reason (the categories stale, insufficient, conflict, no setup, policy disabled and quality failure are a proposal for ENG-080 and are NOT checked by the code); a score is never shown as a probability.
 
 ## 4. Function
 evaluate(market_snapshot, strategy_policy, engine_config) returns a Decision. It is pure: no network, no clock, no file access, no API key, no balance, no venue-specific capability. The same inputs and versions give the same output.
@@ -49,3 +49,9 @@ Enforced at construction:
 - earlier rules: confidence None, executable False, NO_TRADE needs a reason, NOT_ASSESSED when data is not valid.
 
 What this does NOT guarantee: that the policy is the right one or was approved (that is the Lab gate and ENG-080); that the evidence supports the decision (no evidence scoring exists); that the evidence items were computed from the snapshot (nothing links them to the input data yet); that policy_hash matches the policy (ENG-040); that conflicts are resolved (ENG-080). Claims that must not be made before those stages: that a Decision is authorised, proven or reproducible.
+
+## Second independent review of PR #9 (2026-12-12): corrections
+- The policy check no longer calls an overridable method: Decision accepts only the exact StrategyPolicy type (subclasses are rejected) and computes the authorisation from the policy fields in a module-level function. This still does not prove that the policy was approved (research gate, ENG-080). short_approval_ref is only a non-empty string, not proof of approval.
+- Evidence of the opposite direction is accepted only when conflicts is not empty. This records that a conflict exists; it does not resolve it (ENG-080).
+- A policy is mandatory for LONG and SHORT, not for NO_TRADE. Reasons of a NO_TRADE are checked only for being non-empty; a closed list of reason codes is a proposal for ENG-080.
+- The import and call tests in tests/test_contracts.py are a regression guard for the syntactic forms they list. They do not prove that no clock, file or network access exists.
