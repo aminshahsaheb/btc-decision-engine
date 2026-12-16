@@ -222,6 +222,9 @@ class OrderBookSnapshot:
                 "is_sequence_valid: a VALID order book needs provable continuity "
                 "(mark it UNSYNCED, or leave it out of the snapshot)")
         sequence_id = None if self.sequence_id is None else integer(self.sequence_id, "sequence_id", non_negative=True)
+        if quality == DataStatus.VALID and sequence_id is None:
+            raise ContractError(
+                "sequence_id: a VALID order book needs the sequence reference its continuity claim rests on")
         assign(
             self,
             venue=text(self.venue, "venue"),
@@ -333,6 +336,10 @@ class MarketSnapshot:
                 raise ContractError(f"derivatives[{i}]: received after the decision cutoff")
             if valid and d.quality_status != DataStatus.VALID:
                 raise ContractError(f"derivatives[{i}]: quality_status {d.quality_status.value} inside a VALID snapshot")
+            if valid and d.valid_from is not None and d.valid_from > as_of:
+                raise ContractError(f"derivatives[{i}]: valid_from is after the decision cutoff (not applicable yet)")
+            if valid and d.valid_until is not None and d.valid_until <= as_of:
+                raise ContractError(f"derivatives[{i}]: valid_until is not after the decision cutoff (expired)")
         book = self.order_book
         if book is not None:
             if not isinstance(book, OrderBookSnapshot):

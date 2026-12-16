@@ -2,7 +2,7 @@
 
 Status: DRAFT proposal derived from the owner's roadmap (sections 5.4, 6.6, 7 and 13). The types and construction checks exist in src/contracts (ENG-010) and are not connected to decide() or any runtime path. Field names follow the code where they differ from the first draft.
 
-**خلاصهٔ فارسی:** پیش‌نویس قرارداد تصمیم. تصمیم بدون policy نسخه‌دار صادر نمی‌شود و confidence تا قبل از کالیبراسیون مستقل خالی است.
+**خلاصهٔ فارسی:** پیش‌نویس قرارداد تصمیم. تصمیم جهت‌دار بدون policy مجاز صادر نمی‌شود (NO_TRADE می‌تواند بدون policy باشد) و confidence تا قبل از کالیبراسیون مستقل خالی است.
 
 ## 1. EvidenceItem
 family, feature_name, value, unit, directional_state (bull, bear, neutral, informational, unavailable), source_refs, event_time, received_at, age_ms, quality, limitations, correlation_group, feature_version, input_hash.
@@ -55,3 +55,9 @@ What this does NOT guarantee: that the policy is the right one or was approved (
 - Evidence of the opposite direction is accepted only when conflicts is not empty. This records that a conflict exists; it does not resolve it (ENG-080).
 - A policy is mandatory for LONG and SHORT, not for NO_TRADE. Reasons of a NO_TRADE are checked only for being non-empty; a closed list of reason codes is a proposal for ENG-080.
 - The import and call tests in tests/test_contracts.py are a regression guard for the syntactic forms they list. They do not prove that no clock, file or network access exists.
+
+## Third independent review of PR #9 (2026-12-12): corrections
+- The Persian summary now says that a directional decision needs a permitting policy and that NO_TRADE may carry none.
+- policy_hash is checked for form only. It is not compared with the fields of the policy, so dataclasses.replace can create a new policy with the same code_hash and different permissions. Binding the hash to the fields belongs to ENG-040. A frozen dataclass is not a security boundary: code in the same process can still change an object with object.__setattr__.
+- conflicts is only checked for being non-empty when opposite evidence is present; the text is not tied to the opposing evidence item, and resolving a conflict belongs to ENG-080.
+- The import and call tests are a regression guard for the syntactic forms they list; the test names say so. One test documents a known unlisted form that the call detector does not catch (the import detector does).

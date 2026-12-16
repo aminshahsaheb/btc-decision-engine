@@ -146,3 +146,6 @@ The pull request stays open and in draft. Corrections inside src/contracts and t
 
 ## Addendum 2026-12-12 - D-024 second round of corrections
 After the second independent review of PR #9: exact-type policy check with a non-overridable authorisation function; VALID order books need continuity; opposite evidence needs a recorded conflict; the AST guard covers getattr and builtins bypasses and says what it does not prove; documents corrected. Open owner questions: OD-31 to OD-33. Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.
+
+## Addendum 2026-12-12 - D-024 third round of corrections
+After the third independent review of PR #9: a VALID order book needs a sequence_id as well; derivative validity windows must cover the cutoff in a VALID snapshot; AST test renamed and documented as a regression guard; documents corrected and the limits of policy_hash, frozen dataclasses and conflicts written down. This is more than the two review rounds allowed by the owner rule; the owner decides on a further round (OD-36). Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.

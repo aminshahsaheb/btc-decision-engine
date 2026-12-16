@@ -76,7 +76,7 @@ def book(**kw):
         bids=[(100.0, 1.0), (99.9, 2.0)], asks=[(100.1, 1.5), (100.2, 1.0)], tick_size=0.1,
         quantity_unit="BTC", best_bid=100.0, best_ask=100.1, spread_bps=compute_spread_bps(100.0, 100.1),
         depth_notional_by_band={"25bps": 2500.0, "10bps": 1000.0}, is_snapshot_complete=True,
-        is_sequence_valid=True, quality_status=DataStatus.VALID, raw_hash=H64,
+        is_sequence_valid=True, quality_status=DataStatus.VALID, raw_hash=H64, sequence_id=1000,
     )
     base.update(kw)
     return OrderBookSnapshot(**base)
@@ -270,6 +270,7 @@ BOOK_BAD = [
     ("empty_bids", dict(bids=[]), "at least one"),
     ("valid_but_incomplete", dict(is_snapshot_complete=False), "complete"),
     ("valid_without_sequence_continuity", dict(is_sequence_valid=False), "is_sequence_valid"),
+    ("valid_without_sequence_id", dict(sequence_id=None), "sequence_id"),
     ("negative_sequence", dict(sequence_id=-1), "sequence_id"),
     ("zero_tick", dict(tick_size=0.0), "positive"),
     ("negative_band_depth", dict(depth_notional_by_band={"10bps": -1.0}), "negative"),
@@ -628,7 +629,7 @@ INTERNAL_MODULES = {"base", "enums", "market_types", "decision_types"}
 FORBIDDEN_NAMES = {"open", "eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr",
                    "globals", "locals", "vars", "__builtins__"}
 FORBIDDEN_ATTRS = {"now", "utcnow", "today", "environ", "getenv", "urlopen", "system", "popen",
-                   "__import__", "__builtins__", "__dict__"}
+                   "__import__", "__builtins__", "__dict__", "__getattribute__"}
 
 
 def import_violations(source):
@@ -711,6 +712,7 @@ CALL_BAD = [
     "x = vars(1)",
     "x = globals()",
     "setattr(a, 'b', 1)",
+    "from datetime import datetime\nnow = type.__getattribute__(datetime, 'now')\nx = now()",
 ]
 CALL_OK = ["x = a.timestamp()", "import re\nx = re.compile('a')", "x = 1\n"]
 
@@ -750,7 +752,7 @@ def test_contracts_import_only_the_standard_library_subset_and_their_own_modules
         assert import_violations(f.read_text(encoding="utf-8")) == [], f.name
 
 
-def test_contracts_do_not_read_the_clock_the_network_or_the_environment():
+def test_contracts_do_not_use_listed_forbidden_syntax():
     for f in contract_files():
         assert call_violations(f.read_text(encoding="utf-8")) == [], f.name
 
@@ -813,3 +815,41 @@ def test_an_unsynced_book_cannot_sit_in_a_valid_snapshot_but_may_in_a_non_valid_
     rejects(snap, "inside a VALID snapshot", order_book=unsynced)
     q = quality(data_status=DataStatus.UNSYNCED, reasons=["order book without continuity"])
     assert snap(quality=q, order_book=unsynced).order_book is unsynced
+
+
+# ---------------------------------------------------------------- third review: corrections
+
+
+def test_a_valid_order_book_needs_the_sequence_reference_of_its_continuity_claim():
+    rejects(book, "sequence_id", sequence_id=None)
+    assert book(sequence_id=42).sequence_id == 42
+    unsynced = book(is_sequence_valid=False, quality_status=DataStatus.UNSYNCED, sequence_id=None)
+    assert unsynced.sequence_id is None
+
+
+def test_the_continuity_flag_is_a_claim_the_contract_cannot_verify():
+    # The contract enforces that the claim and its sequence reference are present, not that the claim is true.
+    assert book(is_sequence_valid=True, sequence_id=1).quality_status is DataStatus.VALID
+
+
+def test_a_valid_snapshot_needs_derivatives_that_apply_at_the_cutoff():
+    ok = deriv(valid_from=T0 - timedelta(hours=8), valid_until=T0 + timedelta(hours=8))
+    assert snap(derivatives=[ok]).derivatives == (ok,)
+    assert snap(derivatives=[deriv(valid_from=T0)]).derivatives
+    rejects(snap, "expired", derivatives=[deriv(valid_from=T0 - timedelta(hours=16), valid_until=T0 - timedelta(hours=8))])
+    rejects(snap, "expired", derivatives=[deriv(valid_from=T0 - timedelta(hours=8), valid_until=T0)])
+    rejects(snap, "not applicable yet",
+            derivatives=[deriv(valid_from=T0 + timedelta(hours=1), valid_until=T0 + timedelta(hours=9))])
+
+
+def test_a_non_valid_snapshot_may_carry_an_expired_derivative():
+    q = quality(data_status=DataStatus.STALE, reasons=["funding value expired"])
+    stale = deriv(valid_from=T0 - timedelta(hours=16), valid_until=T0 - timedelta(hours=8),
+                  quality_status=DataStatus.STALE)
+    assert snap(quality=q, derivatives=[stale]).quality.data_status is DataStatus.STALE
+
+
+def test_known_limitation_an_unlisted_form_passes_the_call_detector_but_not_the_import_detector():
+    source = "import operator\nimport datetime\nx = operator.attrgetter('now')(datetime.datetime)()"
+    assert call_violations(source) == []
+    assert import_violations(source) != []

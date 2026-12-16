@@ -39,7 +39,7 @@ Canonical serialization (sorted fields, fixed decimal representation, UTC ISO 86
 The types and checks of this draft exist in src/contracts (standard library only; tests in tests/test_contracts.py). They are NOT wired into decide(), the scheduler, the journal or any Telegram path. Differences from the draft above:
 - close_time of a candle is the exclusive end: open_time plus one timeframe (supported timeframes 1m, 5m, 15m, 1h, 4h, 1d).
 - Candle gains price_unit and volume_unit; prices are in the quote currency, volumes in the base asset.
-- OrderBookSnapshot: best_bid, best_ask and spread_bps are validated against the levels; a VALID snapshot must be complete; an empty side is not a snapshot.
+- OrderBookSnapshot: best_bid, best_ask and spread_bps are validated against the levels; a VALID snapshot must be complete, must claim continuity (is_sequence_valid true) and must carry a sequence_id (see the corrections sections); an empty side is not a snapshot.
 - MarketSnapshot rejects open candles, candles that close after the cutoff, and any data with received_at after as_of_time_utc. For archived history, received_at must be the time the value became knowable, never the download time.
 - Canonical serialization and hashing are NOT implemented (ENG-040); hash fields are only checked for the 64-character hexadecimal form.
 - Clock-skew, freshness limits and gap detection are not implemented (ENG-030).
@@ -49,7 +49,7 @@ Status: the types and construction checks below exist in src/contracts; nothing 
 
 Enforced at construction:
 - every timestamp is timezone-aware UTC; NaN and infinity are rejected; prices are positive, volumes not negative, OHLC is consistent; a candle close_time is the exclusive end;
-- order book: level ordering, no crossed book, best bid, best ask and spread consistent with the levels, a VALID snapshot is complete;
+- order book: level ordering, no crossed book, best bid, best ask and spread consistent with the levels, a VALID snapshot is complete, claims continuity and carries a sequence_id;
 - MarketSnapshot: no open candle; event_time and received_at of every candle, derivative observation and order book must not be after as_of_time_utc (event time and receive time are kept apart; download time is never a receive time); a VALID snapshot needs candle data and every component it contains must itself be VALID; a snapshot that is not VALID may carry non-valid components (it states what is wrong); optional data is represented by absence;
 - DataQualityReport.checked_at is the time of the validation. It may be after as_of_time_utc, is not market information time, and is not compared with the cutoff.
 
@@ -60,3 +60,8 @@ Claims that must not be made before those stages: that a snapshot is complete fo
 ## Second independent review of PR #9 (2026-12-12): corrections
 - An order book with quality_status VALID must also have is_sequence_valid true. A book without provable continuity (for example a single REST snapshot) must carry a non-VALID status such as UNSYNCED and cannot be part of a VALID MarketSnapshot; leave it out instead (optional data is represented by absence). This agrees with D-010: one snapshot gives no directional vote.
 - Trust boundary: the contract checks that event_time and received_at are not after as_of_time_utc, but it cannot prove that received_at is honest. A data source could record a late value with an early receive time. That needs source provenance and a trusted adapter (ENG-090). Do not claim "no look-ahead" for any data source because of these checks alone.
+
+## Third independent review of PR #9 (2026-12-12): corrections
+- Order book continuity: a VALID order book needs is_sequence_valid true and a sequence_id. Both are claims. The code cannot tell a stream-maintained book from a single REST snapshot, so it enforces that the claim and its sequence reference are present, not that the claim is true. is_sequence_valid=true must be the result of a trusted adapter that checked continuity with the source's own sequence rules (ENG-090). Until then do not claim that any order book in a snapshot is proven continuous.
+- Derivative validity window: valid_from and valid_until, when given, describe the half-open interval [valid_from, valid_until). In a VALID snapshot every observation that carries a window must apply at as_of_time_utc: valid_from not after as_of and valid_until after as_of. A value that is not yet applicable, or has expired, can appear only in a snapshot that is not VALID. Observations without a window are checked only by their event_time and received_at.
+- VALID does not mean sufficient for any strategy; the required data of a strategy is defined in ENG-030.

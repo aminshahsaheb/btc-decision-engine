@@ -49,3 +49,10 @@ Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull re
 | OD-31 | Order book continuity | a VALID order book now needs is_sequence_valid true (E-48); a single REST snapshot cannot be VALID | accept: such a book is marked UNSYNCED or left out; revisit at ENG-090 when the real adapter is known | Owner |
 | OD-32 | Reason codes of NO_TRADE | the code checks only that reasons are non-empty (E-51) | a closed list of reason codes belongs to ENG-080 | Owner |
 | OD-33 | Honesty of received_at | the contract cannot prove it (data contract, second review section) | source provenance and a trusted adapter in ENG-090 | Owner |
+
+## Additions 2026-12-12 (third independent review of PR #9)
+| ID | Question | Evidence | Proposal (not decided) | Decider |
+|---|---|---|---|---|
+| OD-34 | Meaning of valid_from and valid_until | implemented as the half-open interval [valid_from, valid_until) that must cover as_of in a VALID snapshot (E-54) | confirm; a source with a different meaning needs its adapter to map it (ENG-090) | Owner |
+| OD-35 | Trust boundary of is_sequence_valid | the code enforces the claim and a sequence_id, not their truth (E-53) | accept now; add a source-kind field or an adapter proof in ENG-090 | Owner |
+| OD-36 | Review rounds for PR #9 | three reviews so far; the owner rule allows two per topic | the owner decides whether a short re-check of the last commit is wanted or the remaining items are accepted as recorded | Owner |
