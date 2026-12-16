@@ -149,3 +149,6 @@ After the second independent review of PR #9: exact-type policy check with a non
 
 ## Addendum 2026-12-12 - D-024 third round of corrections
 After the third independent review of PR #9: a VALID order book needs a sequence_id as well; derivative validity windows must cover the cutoff in a VALID snapshot; AST test renamed and documented as a regression guard; documents corrected and the limits of policy_hash, frozen dataclasses and conflicts written down. This is more than the two review rounds allowed by the owner rule; the owner decides on a further round (OD-36). Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.
+
+## Addendum 2026-12-16 - D-024 fourth review (last commit only)
+The fourth review found no blocker. Two low documentation items were corrected with one extra test; no source file changed. Further review rounds are not requested by the author; the owner decides (OD-36). Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.

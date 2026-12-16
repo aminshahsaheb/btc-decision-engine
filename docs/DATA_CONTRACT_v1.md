@@ -23,7 +23,7 @@ venue, symbol, metric (funding, open_interest, mark, index, basis), value, unit,
 Rule from the roadmap: until a concurrent history exists, derivative data is informational and gives no direction.
 
 ## 4. OrderBookSnapshot
-venue, symbol, event_time, received_at, sequence_id when available, bids, asks, tick_size, quantity_unit, best_bid, best_ask, spread_bps, depth_notional_by_band, is_snapshot_complete, is_sequence_valid, quality_status.
+venue, symbol, event_time, received_at, sequence_id (optional only while the status is not VALID; a VALID book requires it, see the corrections sections), bids, asks, tick_size, quantity_unit, best_bid, best_ask, spread_bps, depth_notional_by_band, is_snapshot_complete, is_sequence_valid, quality_status.
 Invariants: bids descending, asks ascending, no crossed book, positive prices and quantities. A snapshot without provable continuity is not history and gives no direction.
 
 ## 5. DataQualityReport (proposed by this draft)
@@ -65,3 +65,7 @@ Claims that must not be made before those stages: that a snapshot is complete fo
 - Order book continuity: a VALID order book needs is_sequence_valid true and a sequence_id. Both are claims. The code cannot tell a stream-maintained book from a single REST snapshot, so it enforces that the claim and its sequence reference are present, not that the claim is true. is_sequence_valid=true must be the result of a trusted adapter that checked continuity with the source's own sequence rules (ENG-090). Until then do not claim that any order book in a snapshot is proven continuous.
 - Derivative validity window: valid_from and valid_until, when given, describe the half-open interval [valid_from, valid_until). In a VALID snapshot every observation that carries a window must apply at as_of_time_utc: valid_from not after as_of and valid_until after as_of. A value that is not yet applicable, or has expired, can appear only in a snapshot that is not VALID. Observations without a window are checked only by their event_time and received_at.
 - VALID does not mean sufficient for any strategy; the required data of a strategy is defined in ENG-030.
+
+## Fourth review of PR #9 (2026-12-16): documentation clarifications
+- A missing validity endpoint means the interval is open on that side: no valid_from means applicable from the beginning, no valid_until means no known expiry. An observation with neither endpoint is checked only by its event_time and received_at.
+- sequence_id is optional only while an order book is not VALID. A VALID book needs it, together with is_snapshot_complete and is_sequence_valid. The code checks that it is present, not that it matches a real stream.

@@ -853,3 +853,17 @@ def test_known_limitation_an_unlisted_form_passes_the_call_detector_but_not_the_
     source = "import operator\nimport datetime\nx = operator.attrgetter('now')(datetime.datetime)()"
     assert call_violations(source) == []
     assert import_violations(source) != []
+
+
+# ---------------------------------------------------------------- fourth review: open validity endpoints
+
+
+def test_missing_validity_endpoints_mean_an_open_interval_on_that_side():
+    only_until = deriv(valid_until=T0 + timedelta(hours=8))
+    assert snap(derivatives=[only_until]).derivatives == (only_until,)
+    rejects(snap, "expired", derivatives=[deriv(valid_until=T0)])
+    only_from = deriv(valid_from=T0 - timedelta(hours=8))
+    assert snap(derivatives=[only_from]).derivatives == (only_from,)
+    rejects(snap, "not applicable yet", derivatives=[deriv(valid_from=T0 + timedelta(hours=1))])
+    no_window = deriv()
+    assert snap(derivatives=[no_window]).derivatives == (no_window,)

@@ -56,3 +56,5 @@ Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull re
 | OD-34 | Meaning of valid_from and valid_until | implemented as the half-open interval [valid_from, valid_until) that must cover as_of in a VALID snapshot (E-54) | confirm; a source with a different meaning needs its adapter to map it (ENG-090) | Owner |
 | OD-35 | Trust boundary of is_sequence_valid | the code enforces the claim and a sequence_id, not their truth (E-53) | accept now; add a source-kind field or an adapter proof in ENG-090 | Owner |
 | OD-36 | Review rounds for PR #9 | three reviews so far; the owner rule allows two per topic | the owner decides whether a short re-check of the last commit is wanted or the remaining items are accepted as recorded | Owner |
+
+Update 2026-12-16 (OD-36): a fourth review, limited to the last commit, found no blocker and two low documentation items, fixed in the following commit (documents and one test; no change to src). No owner decision is recorded as approved by this note; OD-28 to OD-36 stay open.
