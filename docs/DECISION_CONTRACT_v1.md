@@ -61,3 +61,14 @@ What this does NOT guarantee: that the policy is the right one or was approved (
 - policy_hash is checked for form only. It is not compared with the fields of the policy, so dataclasses.replace can create a new policy with the same code_hash and different permissions. Binding the hash to the fields belongs to ENG-040. A frozen dataclass is not a security boundary: code in the same process can still change an object with object.__setattr__.
 - conflicts is only checked for being non-empty when opposite evidence is present; the text is not tied to the opposing evidence item, and resolving a conflict belongs to ENG-080.
 - The import and call tests are a regression guard for the syntactic forms they list; the test names say so. One test documents a known unlisted form that the call detector does not catch (the import detector does).
+
+
+## 7. Evidence families and conflict assessment (ENG-070)
+The five evidence families are exactly those defined by `EvidenceFamily` in `src/contracts/enums.py`:
+1. `PRICE`
+2. `VOLUME`
+3. `DERIVATIVES`
+4. `VOLATILITY_REGIME`
+5. `LIQUIDITY`
+
+ENG-070 analysts must map each feature to one of these five families. Multiple indicators from one family or one correlation group must not be counted as independent votes. Funding and open interest belong to the DERIVATIVES family. Conflict assessment is a separate pipeline component; it is not a sixth evidence family. Missing or unavailable evidence must not be converted to neutral evidence.
