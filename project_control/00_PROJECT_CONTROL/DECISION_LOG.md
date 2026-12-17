@@ -152,3 +152,19 @@ After the third independent review of PR #9: a VALID order book needs a sequence
 
 ## Addendum 2026-12-16 - D-024 fourth review (last commit only)
 The fourth review found no blocker. Two low documentation items were corrected with one extra test; no source file changed. Further review rounds are not requested by the author; the owner decides (OD-36). Status of D-024 is unchanged: PROPOSED until the owner merges the pull request.
+
+
+## D-025 — Supported Python runtime
+Decision: the full v0.3 project requires Python 3.12 or newer. requirements-lock.txt pins NumPy 2.5.4, which requires Python >=3.12. Python 3.10 reached end of life on 2026-10-01. CI tests Python 3.12, 3.13 and 3.14.
+Status: ACTIVE
+
+## D-026 — Read-only test CI
+Decision: add a GitHub Actions workflow that installs requirements-lock.txt and runs pytest on pushes to main and engineering branches and on pull requests to main. It has read-only contents permission, no secrets, and no workflow_dispatch or schedule. It does not dispatch or change any existing Telegram workflow.
+Status: ACTIVE; final-head run pending
+
+## D-027 — Delegated engineering execution
+Decision: on 2026-12-17, the owner instructed the AI engineering delegate to inspect, decide and complete necessary BTC Decision Engine work without waiting for approval on each technical decision. This supersedes per-stage approval gates for engineering changes within the BTC Decision Engine's read-only decision-support scope. It does not authorise live orders, exchange write access, transfers, withdrawals, or changes to the frozen Telegram alert paths, workflows, schedules, rules, messages or historical records.
+Status: ACTIVE
+
+## Addendum 2026-12-17 — ENG-010 independent re-check
+A fresh read of src/contracts and its contract tests found no new correctness blocker within the construction-contract scope. Known limits remain: contracts are not wired into decide(); policy_hash is not bound to policy fields; sequence continuity and received_at require trusted adapters; AST checks are bounded regression guards, not a sandbox. Clean-clone evidence for 4e7972a is E-63. Python support is corrected by D-025. The read-only test workflow is added; its final-head run is pending.
