@@ -1,6 +1,6 @@
 # Open decisions
 
-Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions; each needs the owner unless another party is named. E-numbers refer to docs/EVIDENCE_LEDGER.md.
+Date: 2026-12-06 (baseline 702dc09). Proposals are NOT decisions. Rows marked DECIDED below record technical choices made by the engineering delegate under the owner's instruction of 2026-12-17. Other proposals remain open. E-numbers refer to docs/EVIDENCE_LEDGER.md.
 
 **خلاصهٔ فارسی:** این فهرست تصمیم‌هایی است که هنوز باز است. پیشنهادها تصمیم نیستند.
 
@@ -39,22 +39,26 @@ Update 2026-12-07: OD-21 follows the owner's go-ahead after the merge of pull re
 ## Additions 2026-12-12 (independent review of PR #9)
 | ID | Question | Evidence | Proposal (not decided) | Decider |
 |---|---|---|---|---|
-| OD-28 | Minimum Python version | src/contracts uses dataclass slots and kw_only (Python 3.10 or newer); the environment is 3.13.7; no minimum is declared in README or requirements (E-46) | declare a minimum of 3.10 or higher in README and in a CI workflow; those files are outside the pull request that raised this | Owner |
-| OD-29 | Where policy authorisation is finally enforced | ENG-010 requires the StrategyPolicy object in every directional Decision and calls permits(); policy_hash is checked for form only until canonical hashing (ENG-040); the choice and approval of the policy belong to the Lab gate and ENG-080 | accept this split; revisit at ENG-080 | Owner |
-| OD-30 | Strictness of the direction rules | LONG needs BULLISH, SHORT needs BEARISH, at least one VALID evidence item in the same direction, all evidence inside the data cutoff (E-41, E-44) | accept now; a strategy that needs another rule requires contract v2 with owner approval | Owner |
+| OD-28 | Minimum Python version | requirements-lock.txt pins numpy==2.5.4; its package metadata requires Python >=3.12. Python 3.10 reached end of life on 2026-10-01 (E-64) | DECIDED: full-project minimum is Python 3.12; CI tests 3.12, 3.13 and 3.14 | Engineering delegate under owner instruction (2026-12-17) |
+| OD-29 | Where policy authorisation is finally enforced | ENG-010 requires the exact StrategyPolicy object; policy_hash is only format-checked until ENG-040; approval and choice of policy belong to the Lab gate and ENG-080 | DECIDED: retain this split. ENG-010 validates the object and fields; ENG-040 binds the hash; ENG-080 enforces policy selection and approval | Engineering delegate under owner instruction (2026-12-17) |
+| OD-30 | Strictness of the direction rules | LONG needs BULLISH, SHORT needs BEARISH, at least one VALID evidence item in the same direction, all evidence inside the data cutoff (E-41, E-44) | DECIDED: retain the strict v1 rules. Different directional semantics require a separately versioned contract v2 | Engineering delegate under owner instruction (2026-12-17) |
 
 ## Additions 2026-12-12 (second independent review of PR #9)
 | ID | Question | Evidence | Proposal (not decided) | Decider |
 |---|---|---|---|---|
-| OD-31 | Order book continuity | a VALID order book now needs is_sequence_valid true (E-48); a single REST snapshot cannot be VALID | accept: such a book is marked UNSYNCED or left out; revisit at ENG-090 when the real adapter is known | Owner |
-| OD-32 | Reason codes of NO_TRADE | the code checks only that reasons are non-empty (E-51) | a closed list of reason codes belongs to ENG-080 | Owner |
-| OD-33 | Honesty of received_at | the contract cannot prove it (data contract, second review section) | source provenance and a trusted adapter in ENG-090 | Owner |
+| OD-31 | Order book continuity | a VALID book needs is_sequence_valid and sequence_id; neither proves continuity without trusted adapter verification | DECIDED: a single REST snapshot is UNSYNCED and cannot contribute directional evidence; ENG-090 must verify sequence continuity | Engineering delegate under owner instruction (2026-12-17) |
+| OD-32 | Reason codes of NO_TRADE | ENG-010 checks only that reasons are non-empty (E-51) | DECIDED: define the closed reason-code set in ENG-080 with the final decision pipeline; do not hard-code it into ENG-010 | Engineering delegate under owner instruction (2026-12-17) |
+| OD-33 | Honesty of received_at | the contract cannot prove that an adapter recorded the actual first-knowable time | DECIDED: trusted adapter provenance is required; without it, received_at cannot support VALID status for look-ahead-sensitive use | Engineering delegate under owner instruction (2026-12-17) |
 
 ## Additions 2026-12-12 (third independent review of PR #9)
 | ID | Question | Evidence | Proposal (not decided) | Decider |
 |---|---|---|---|---|
-| OD-34 | Meaning of valid_from and valid_until | implemented as the half-open interval [valid_from, valid_until) that must cover as_of in a VALID snapshot (E-54) | confirm; a source with a different meaning needs its adapter to map it (ENG-090) | Owner |
-| OD-35 | Trust boundary of is_sequence_valid | the code enforces the claim and a sequence_id, not their truth (E-53) | accept now; add a source-kind field or an adapter proof in ENG-090 | Owner |
-| OD-36 | Review rounds for PR #9 | three reviews so far; the owner rule allows two per topic | the owner decides whether a short re-check of the last commit is wanted or the remaining items are accepted as recorded | Owner |
+| OD-34 | Meaning of valid_from and valid_until | implemented as the half-open interval [valid_from, valid_until) that must cover as_of in a VALID snapshot (E-54); a missing endpoint is open on that side | DECIDED: retain this v1 meaning; ENG-090 adapters must map source-specific meanings to it | Engineering delegate under owner instruction (2026-12-17) |
+| OD-35 | Trust boundary of is_sequence_valid | the code enforces the claim and a sequence_id, not their truth (E-53) | DECIDED: these fields are claims, not proof. ENG-090 must verify them at adapter level or mark the book UNSYNCED | Engineering delegate under owner instruction (2026-12-17) |
+| OD-36 | Review rounds for PR #9 | four earlier AI rounds and a fresh full-contract code read; the current AI review is not a human review | DECIDED: no further AI review rounds for unchanged ENG-010 code. Material later changes still need review and tests; human review remains useful but is not a blocker for delegated engineering work | Engineering delegate under owner instruction (2026-12-17) |
 
 Update 2026-12-16 (OD-36): a fourth review, limited to the last commit, found no blocker and two low documentation items, fixed in the following commit (documents and one test; no change to src). No owner decision is recorded as approved by this note; OD-28 to OD-36 stay open.
+
+
+## Delegated engineering decision record — 2026-12-17
+The owner instructed the AI engineering delegate to inspect, decide and complete necessary BTC Decision Engine work without waiting for approval on each technical choice. OD-28 through OD-36 are recorded as technical decisions made under that instruction. They are not represented as direct owner-authored decisions. This delegation does not permit live orders, exchange write access, transfers or withdrawals, or changes to the frozen Telegram workflows, alert rules, schedules, messages or alert-log records.
