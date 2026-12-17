@@ -38,7 +38,7 @@ Decision, EvidenceItem and StrategyPolicy exist in src/contracts (standard libra
 - confidence must be None and executable must be False; both are enforced at construction.
 
 ## Corrections after the independent review of PR #9 (2026-12-12)
-Status: Decision, EvidenceItem and StrategyPolicy exist in src/contracts and are not connected to decide() or any runtime path. Python 3.10 or newer is required.
+Status: Decision, EvidenceItem and StrategyPolicy exist in src/contracts and are not connected to decide() or any runtime path. The full-project runtime requires Python 3.12 or newer because requirements-lock.txt pins numpy==2.5.4 (Python >=3.12). The dataclass features alone need Python 3.10; this is not the project runtime minimum.
 
 Enforced at construction:
 - a directional Decision carries the StrategyPolicy object; policy.permits(side, market regime, decision_time_utc) must be true (status PASS, not expired at the decision time, side and regime allowed); strategy_id, strategy_version and policy_status must match the object; policy_hash is checked for form only;
