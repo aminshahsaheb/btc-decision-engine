@@ -45,7 +45,7 @@ The types and checks of this draft exist in src/contracts (standard library only
 - Clock-skew, freshness limits and gap detection are not implemented (ENG-030).
 
 ## Corrections after the independent review of PR #9 (2026-12-12)
-Status: the types and construction checks below exist in src/contracts; nothing else in this document is implemented. Python 3.10 or newer is required (dataclass slots and kw_only); the environment used is 3.13.7; no minimum is declared in the repository yet (OD-28).
+Status: the types and construction checks below exist in src/contracts; nothing else in this document is implemented. The full-project runtime requires Python 3.12 or newer: requirements-lock.txt pins numpy==2.5.4, whose package metadata requires Python >=3.12. The CI matrix tests Python 3.12, 3.13 and 3.14. The dataclass features alone need Python 3.10, but that is not the runtime minimum. Python 3.10 reached end of life on 2026-10-01.
 
 Enforced at construction:
 - every timestamp is timezone-aware UTC; NaN and infinity are rejected; prices are positive, volumes not negative, OHLC is consistent; a candle close_time is the exclusive end;
