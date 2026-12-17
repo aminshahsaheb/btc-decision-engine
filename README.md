@@ -24,3 +24,7 @@ pip install pytest && python -m pytest -q
 - project_control/: status, decisions, changelog, test evidence
 
 No license is granted yet (all rights reserved by default).
+
+## Python support
+
+The locked runtime is supported on Python 3.12–3.14. The lock file pins NumPy 2.5.4, which requires Python 3.12 or newer. Python 3.10 reached end of life on 2026-10-01 and is not supported by this dependency lock. The CI workflow tests Python 3.12, 3.13 and 3.14.
