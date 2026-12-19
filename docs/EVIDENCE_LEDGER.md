@@ -71,3 +71,15 @@ Status: V = verified by command output on 2026-12-06 (run by the owner); C = car
 | E-64 | NumPy 2.5.4 package metadata requires Python >=3.12; Python 3.10 reached end of life on 2026-10-01 | https://pypi.org/project/numpy/2.5.4/ ; https://www.python.org/downloads/release/python-31022/ | V (official package and Python release metadata) |
 | E-65 | Added .github/workflows/tests.yml to the ENG-010 branch at b36387a; first run was cancelled because later commits arrived on the same branch while cancel-in-progress was enabled. Final-head CI result is still pending | GitHub workflow file and Actions run 50150664781 | V (workflow exists; cancelled run) |
 | E-66 | ENG-070 must use the five EvidenceFamily values PRICE, VOLUME, DERIVATIVES, VOLATILITY_REGIME and LIQUIDITY; conflict assessment is separate | src/contracts/enums.py and delegated engineering rule | V (code read and contract alignment) |
+
+## Additions 2026-12-19 (status after pull request 9; read-only checks by the owner's terminal and the GitHub API)
+| ID | Claim | Source | Status |
+|---|---|---|---|
+| E-67 | pull request 9 was merged on 2026-12-17 at 20:34:41 UTC by the account aminshahsaheb as one squash commit d9f0df7f31abad8ce71e2384897eb41ee03e78b8 (13 files); the pull request branch held 13 commits; GitHub records 0 reviews and 1 comment (a bot, not a review) | gh pr view 9 and the compare API, 2026-12-19 | V |
+| E-68 | no file under src/contracts and no tests/test_contracts.py differs between the head 4e7972a2c41947fc86122f59390a2ce982024070 (clean-clone tested, 363 passed) and main d9f0df7; the 8 later commits therefore changed other files only (CI workflow, README and documents) | git diff of the two commits on 2026-12-19, checked by the script that created this note | V |
+| E-69 | tests workflow run 50151549611 on push to main (d9f0df7), 2026-12-17: Python 3.12, 3.13 and 3.14 all succeeded and each reported 363 passed | gh run view | V |
+| E-70 | .github/workflows/tests.yml: triggers push (main, feat/**, fix/**, ci/**) and pull_request to main; permissions contents read; no schedule; no secrets; no Telegram reference; installs requirements-lock.txt and runs python -m pytest -q on Python 3.12, 3.13 and 3.14 | full workflow text read 2026-12-18 | V |
+| E-71 | main and alert-log are not protected (protected false) | GitHub API 2026-12-18 and 2026-12-19 | V |
+| E-72 | branch feat/eng-020-correctness-2026-12-17 was identical to main (no commits, no files, no pull request) at 2026-12-19 00:16 UTC | compare API | V |
+| E-73 | pull request 9 changed no file under scripts, vendor or the four alert workflows; the scheduled alerts run after the merge succeeded (2026-12-18 01:24 UTC) | pull request file list and run list | V (limited) |
+| E-74 | claims in the delegated records that NumPy 2.5.4 needs Python 3.12 or newer and that Python 3.10 reached end of life on 2026-10-01 were not checked by the author of this note; the successful runs on 3.12 to 3.14 are consistent with a 3.12 minimum | records and CI | N (claim) |

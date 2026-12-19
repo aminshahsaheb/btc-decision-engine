@@ -168,3 +168,11 @@ Status: ACTIVE
 
 ## Addendum 2026-12-17 — ENG-010 independent re-check
 A fresh read of src/contracts and its contract tests found no new correctness blocker within the construction-contract scope. Known limits remain: contracts are not wired into decide(); policy_hash is not bound to policy fields; sequence continuity and received_at require trusted adapters; AST checks are bounded regression guards, not a sandbox. Clean-clone evidence for 4e7972a is E-63. Python support is corrected by D-025. The read-only test workflow is added; its final-head run is pending.
+
+## Addendum 2026-12-19 - status reconciliation after pull request 9
+Sources: GitHub API and git history read on 2026-12-19 (E-67 to E-74 in docs/EVIDENCE_LEDGER.md). Earlier entries are not edited.
+- D-018 (pull request 1), D-019 (pull request 3), D-020 (pull request 4), D-021 (pull request 5), D-022 (pull request 6), D-023 (pull request 8) and D-024 (pull request 9, squash commit d9f0df7) are merged into main. Status now: MERGED. The PROPOSED status lines above are historical.
+- D-026: the tests workflow ran on main (run 50151549611, push, d9f0df7); Python 3.12, 3.13 and 3.14 each reported 363 passed. The note "final-head run pending" is resolved.
+- D-027: records the owner's instruction to an AI engineering delegate. The instruction itself is not stored in this repository and the author of this note has no copy. The records state that decisions taken under it are not direct owner decisions. The owner is asked to confirm, narrow or revoke it (OD-38).
+- Pull request 9 was merged with 0 reviews recorded on GitHub. Eight commits (CI workflow, README and documents) came after the last AI review; contract code and its tests are identical to the reviewed head (E-68). No human review exists.
+- ENG-020 has not started: its branch is empty (E-72) and needs the owner's explicit approval. Open owner questions: OD-37 to OD-39.
