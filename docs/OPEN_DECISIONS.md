@@ -62,3 +62,13 @@ Update 2026-12-16 (OD-36): a fourth review, limited to the last commit, found no
 
 ## Delegated engineering decision record — 2026-12-17
 The owner instructed the AI engineering delegate to inspect, decide and complete necessary BTC Decision Engine work without waiting for approval on each technical choice. OD-28 through OD-36 are recorded as technical decisions made under that instruction. They are not represented as direct owner-authored decisions. This delegation does not permit live orders, exchange write access, transfers or withdrawals, or changes to the frozen Telegram workflows, alert rules, schedules, messages or alert-log records.
+
+## Update 2026-12-19 (status after pull request 9)
+- OD-28 to OD-36 are recorded as DECIDED by the engineering delegate (table above and the delegated decision record). The sentence "OD-28 to OD-36 stay open" in the 2026-12-16 note is superseded. They are not direct owner decisions (see D-027 and OD-38).
+- OD-02 (tests in CI) is implemented by .github/workflows/tests.yml, a read-only workflow that runs the test suite on Python 3.12 to 3.14 (E-69, E-70). OD-01 (protect main) stays open: main is still unprotected (E-71); required checks could now point at the three test jobs. Nothing is applied by this note.
+
+| ID | Question | Evidence | Proposal (not decided) | Decider |
+|---|---|---|---|---|
+| OD-37 | Connecting a future signal-producing engine to Telegram | the owner stated on 2026-12-19 that once the engine produces signals it should be connected to the same Telegram; today there is no Decision Brain (ENG-080) and no StrategyPolicy with status PASS | not now. First a shadow mode (records only, no message), then a separate message template labelled unverified, a separate log file or branch, and no change to alerts v2 or the daily trend alert; a separate design and the owner's explicit approval are needed | Owner |
+| OD-38 | Delegated engineering execution (D-027) | D-027 records that the owner instructed an AI engineering delegate to decide technical choices; the instruction itself is not stored in this repository and the author of this note has no copy; the records say these decisions are not direct owner decisions | the owner confirms, narrows or revokes D-027 in a form the repository can cite | Owner |
+| OD-39 | Who writes and who reviews | several assistant sessions can write to this repository; branch feat/eng-020-correctness-2026-12-17 exists and is empty (E-72) | one writer per branch; the author of a change does not review it; ENG-020 starts only after the owner's explicit approval | Owner |
