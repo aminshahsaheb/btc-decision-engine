@@ -59,7 +59,7 @@ def test_data_stale():
 
 def test_data_nan_derivative_is_invalid():
     deriv = good_deriv()
-    deriv["funding_rate"] = float("nan")
+    deriv["open_interest"] = float("nan")
     assert assess_data(good_data(), deriv, now=NOW)["status"] == "INVALID"
 
 

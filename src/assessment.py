@@ -7,7 +7,9 @@ from src.validation import validate_ohlcv
 
 NEEDED_TIMEFRAMES = ("15m", "1h", "4h")
 MIN_CANDLES = 220
-DERIVATIVE_KEYS = ("funding_rate", "mark_price", "open_interest", "book_imbalance")
+REQUIRED_DERIVATIVE_KEYS = ("mark_price", "open_interest")
+# No directional vote (D-009, D-010): missing or invalid values give a warning, never a data failure.
+INFORMATIONAL_KEYS = ("funding_rate", "book_imbalance")
 
 
 def _is_finite_number(value) -> bool:
@@ -40,7 +42,7 @@ def assess_data(data, deriv, now=None) -> dict:
             else:
                 status = "INVALID"
 
-    for key in DERIVATIVE_KEYS:
+    for key in REQUIRED_DERIVATIVE_KEYS:
         value = deriv.get(key) if isinstance(deriv, dict) else None
         if not _is_finite_number(value):
             reasons.append(f"derivatives: {key} missing or not finite")
@@ -51,7 +53,13 @@ def assess_data(data, deriv, now=None) -> dict:
             reasons.append("derivatives: mark_price must be positive")
             status = "INVALID"
 
-    return {"status": status, "reasons": reasons}
+    warnings = []
+    for key in INFORMATIONAL_KEYS:
+        value = deriv.get(key) if isinstance(deriv, dict) else None
+        if not _is_finite_number(value):
+            warnings.append(f"derivatives: {key} missing or not finite (information only)")
+
+    return {"status": status, "reasons": reasons, "warnings": warnings}
 
 
 def assess_market(row, cfg) -> dict:
@@ -77,9 +85,6 @@ def assess_market(row, cfg) -> dict:
         reasons.append("relative volume too low")
 
     return {"status": "NOT_TRADEABLE" if reasons else "TRADEABLE", "reasons": reasons}
-
-
-INFORMATIONAL_KEYS = ("funding_rate", "book_imbalance")
 
 
 def _informational(deriv) -> dict:
