@@ -108,7 +108,7 @@ def test_direction_bullish():
     deriv = {"book_imbalance": 0.5, "funding_rate": 0.0001}
     result = assess_direction(row, "BULLISH", "BULLISH", "BULLISH BOS", deriv)
     assert result["status"] == "BULLISH"
-    assert result["bull"] == 8
+    assert result["bull"] == 7
 
 
 def test_direction_bearish():
@@ -116,7 +116,7 @@ def test_direction_bearish():
     deriv = {"book_imbalance": -0.5, "funding_rate": -0.0001}
     result = assess_direction(row, "BEARISH", "BEARISH", "BEARISH BOS", deriv)
     assert result["status"] == "BEARISH"
-    assert result["bear"] == 8
+    assert result["bear"] == 7
 
 
 def test_direction_neutral_when_mixed():

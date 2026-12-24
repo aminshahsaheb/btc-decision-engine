@@ -79,8 +79,23 @@ def assess_market(row, cfg) -> dict:
     return {"status": "NOT_TRADEABLE" if reasons else "TRADEABLE", "reasons": reasons}
 
 
+INFORMATIONAL_KEYS = ("funding_rate",)
+
+
+def _informational(deriv) -> dict:
+    """Derivative values reported next to the direction. They carry NO vote (D-009, D-010)."""
+    out = {}
+    for key in INFORMATIONAL_KEYS:
+        value = deriv.get(key) if isinstance(deriv, dict) else None
+        out[key] = float(value) if _is_finite_number(value) else None
+    return out
+
+
 def assess_direction(row, h1, h4, structure, deriv) -> dict:
-    """Directional bias: BULLISH, BEARISH or NEUTRAL. Not an entry signal."""
+    """Directional bias: BULLISH, BEARISH or NEUTRAL. Not an entry signal.
+
+    funding_rate carries no vote (D-009); it is reported under "informational".
+    """
     bull_checks = {
         "1h bias bullish": h1 == "BULLISH",
         "4h bias bullish": h4 == "BULLISH",
@@ -89,7 +104,6 @@ def assess_direction(row, h1, h4, structure, deriv) -> dict:
         "RSI >= 52": row["rsi"] >= 52,
         "bullish break of structure": structure == "BULLISH BOS",
         "order book imbalance > 0.10": deriv["book_imbalance"] > 0.10,
-        "funding below 0.0005": deriv["funding_rate"] < 0.0005,
     }
     bear_checks = {
         "1h bias bearish": h1 == "BEARISH",
@@ -99,7 +113,6 @@ def assess_direction(row, h1, h4, structure, deriv) -> dict:
         "RSI <= 48": row["rsi"] <= 48,
         "bearish break of structure": structure == "BEARISH BOS",
         "order book imbalance < -0.10": deriv["book_imbalance"] < -0.10,
-        "funding above -0.0005": deriv["funding_rate"] > -0.0005,
     }
     bull_evidence = [name for name, ok in bull_checks.items() if bool(ok)]
     bear_evidence = [name for name, ok in bear_checks.items() if bool(ok)]
@@ -118,4 +131,5 @@ def assess_direction(row, h1, h4, structure, deriv) -> dict:
         "bear": bear,
         "bull_evidence": bull_evidence,
         "bear_evidence": bear_evidence,
+        "informational": _informational(deriv),
     }
