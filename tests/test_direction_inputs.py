@@ -83,3 +83,52 @@ def test_the_new_rule_never_creates_a_label_the_old_rule_would_not_give():
             assert old_rule(row, h1, h4, structure, d) == new
     assert checked == 3 * 3 * 3 * 2 * 2 * 3 * len(FINITE_FUNDING) * 3
     assert labelled > 0
+
+
+IMBALANCE_VALUES = [-5.0, -0.5, -0.11, -0.1, 0.0, 0.1, 0.11, 0.5, 5.0,
+                    float("nan"), float("inf"), float("-inf"), None, "x", True]
+
+
+@pytest.mark.parametrize("config", CONFIGS, ids=CONFIG_IDS)
+@pytest.mark.parametrize("imbalance", IMBALANCE_VALUES, ids=[repr(v) for v in IMBALANCE_VALUES])
+def test_a_single_order_book_snapshot_never_changes_the_direction(config, imbalance):
+    base = assess_direction(*config, deriv(0.0, 0.0))
+    got = assess_direction(*config, deriv(0.0, imbalance))
+    for key in ("status", "bull", "bear", "bull_evidence", "bear_evidence"):
+        assert got[key] == base[key]
+    names = got["bull_evidence"] + got["bear_evidence"]
+    assert not any("imbalance" in name or "order book" in name for name in names)
+
+
+def test_five_of_six_price_checks_plus_a_strong_snapshot_is_still_not_directional():
+    row = {"close": 110.0, "ema20": 108.0, "ema50": 105.0, "rsi": 60.0}
+    for imbalance in (0.9, 0.0, -0.9):
+        result = assess_direction(row, "BULLISH", "BULLISH", "RANGE / NO BOS", deriv(0.0, imbalance))
+        assert result["status"] == "NEUTRAL" and result["bull"] == 5 and result["bear"] == 0
+
+
+def test_a_snapshot_cannot_flip_or_remove_a_label():
+    for imbalance in (0.9, -0.9, 0.0):
+        assert assess_direction(*BULL, deriv(0.0, imbalance))["status"] == "BULLISH"
+        assert assess_direction(*BEAR, deriv(0.0, imbalance))["status"] == "BEARISH"
+
+
+def test_the_label_rule_needs_all_six_checks_of_one_side():
+    assert assess_direction(*BULL, deriv())["bull"] == 6
+    assert assess_direction(*BEAR, deriv())["bear"] == 6
+    assert assess_direction(*MIXED, deriv())["status"] == "NEUTRAL"
+
+
+def test_missing_empty_or_invalid_derivatives_do_not_break_the_direction():
+    for odd in ({}, {"funding_rate": 0.0}, {"book_imbalance": 0.1}, None):
+        result = assess_direction(*BULL, odd)
+        assert result["status"] == "BULLISH"
+        if odd is None or odd == {}:
+            assert result["informational"] == {"funding_rate": None, "book_imbalance": None}
+
+
+def test_the_order_book_snapshot_is_reported_as_information_only():
+    result = assess_direction(*BULL, deriv(0.0001, 0.42))
+    assert result["informational"]["book_imbalance"] == pytest.approx(0.42)
+    for bad in (float("nan"), float("inf"), None, "x", True):
+        assert assess_direction(*BULL, deriv(0.0, bad))["informational"]["book_imbalance"] is None
