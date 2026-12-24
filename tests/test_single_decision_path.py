@@ -6,16 +6,15 @@ import pytest
 import src.engine as engine
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_DIRS = ("src", "scripts", "tests")
-SCAN_FILES = ("app.py", "panel.py")
 VOTE_FILES = ("src/assessment.py", "src/decision.py", "src/planning.py", "src/engine.py")
 
 
 def python_files():
-    files = [ROOT / name for name in SCAN_FILES if (ROOT / name).is_file()]
-    for directory in SCAN_DIRS:
-        files += sorted((ROOT / directory).rglob("*.py"))
-    return files
+    """Every python file of the repository, skipping environments and caches."""
+    skip = {"venv", "node_modules", "__pycache__"}
+    return sorted(
+        path for path in ROOT.rglob("*.py")
+        if not any(part.startswith(".") or part in skip for part in path.relative_to(ROOT).parts))
 
 
 def references_to(name, tree):

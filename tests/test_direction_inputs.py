@@ -66,7 +66,8 @@ def test_funding_is_reported_as_information_without_a_vote():
     assert assess_direction(*BULL, {"book_imbalance": 0.0})["informational"]["funding_rate"] is None
 
 
-def test_the_new_rule_never_creates_a_label_the_old_rule_would_not_give():
+def test_on_a_finite_grid_the_new_rule_never_creates_a_label_the_old_rule_would_not_give():
+    """A bounded check over 4,860 listed combinations, not a proof for all real inputs."""
     checked = 0
     labelled = 0
     for h1, h4, structure, close, ema20, rsi, funding, imbalance in itertools.product(

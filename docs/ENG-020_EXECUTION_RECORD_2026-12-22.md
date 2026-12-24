@@ -28,30 +28,19 @@ Decision: removed (evidence: global reference scan before deletion; the script s
 Tests: tests/test_single_decision_path.py (no reference to analyze, app.py, panel.py and src/scheduler.py import decide, no decision file compares funding or order book values, and the detector itself is tested).
 Commit: cd9d106.
 
-## 5. D-031 - D-008 independent Wilder reference (no formula changed)
-Reference: pure Python, Wilder original definitions (first smoothed value = mean of the first period values). It is verified by a hand-computed period-2 example (TR, +DM, -DM, ATR, +DI, -DI, DX, ADX, RSI) and by RSI edge states. Expected values never come from src.engine.
-Finding: src.engine seeds its smoothing with the first observation (pandas ewm, adjust=False) and treats DM and TR at index 0 as observations, so the first valid rows differ from Wilder's: RSI at the same row, ATR and ADX one bar earlier (tested: within one bar). The difference decays by 13/14 per bar. Measured on the "wave" fixture (400 bars), absolute difference from the reference:
-
-| row | RSI | ATR | ADX |
-|---|---|---|---|
-| 30 | 8.424e+00 | 1.558e+00 | 1.135e+01 |
-| 60 | 4.067e-01 | 1.686e-01 | 1.260e+00 |
-| 100 | 5.698e-02 | 8.700e-03 | 1.838e-01 |
-| 220 | 6.690e-06 | 1.195e-06 | 8.128e-05 |
-| 300 | 9.072e-09 | 3.181e-09 | 2.741e-07 |
-| 399 | 2.402e-12 | 2.061e-12 | 2.562e-10 |
-
-Decision (D-031): no formula change. At the minimum of 220 candles the engine uses, the difference is far below every decision threshold; correcting it would change only warm-up rows. Recorded as a convention difference (OD-42).
-Not verified or not covered: +DM, -DM, +DI, -DI and DX are internal to indicators() and are not exposed, so they are checked only through ADX and through the reference itself; a flat series with no directional movement gives an undefined ADX (the engine then reports insufficient indicator history); EMA was not compared with Wilder on purpose.
-Tests: tests/test_wilder_reference.py (8 fixtures, late rows, the decision row at 220 candles, first valid rows, short series, no look-ahead by prefix and by mutating future bars, validation boundaries).
-Commit: 3e68240.
+## 5. D-031 - D-008 independent Wilder reference (engine aligned after review)
+Reference: pure Python, Wilder original definitions (first smoothed value = mean of the first period values), verified by a hand-computed period-2 example. Expected values never come from src.engine.
+First version of this branch kept the old formulas (smoothing seeded with the first observation) and accepted a known difference; the independent review rejected that, correctly. src/engine.py now computes RSI, ATR, +DM, -DM, +DI, -DI, DX and ADX with wilder_components(); EMA is unchanged.
+Convention: changes start at index 1; first defined index is 14 for RSI, ATR, DI and DX and 27 for ADX (one bar later for ATR and ADX than before). DX is undefined when both directional indicators are zero; if that happens inside the ADX seed window, ADX stays undefined for that frame (before, later rows recovered).
+Tests: every intermediate series equals the reference at every index on 8 synthetic fixtures; the hand example; exact first indices; warm-up boundaries; missing input; no look-ahead; the comparison detects the previous seeding.
+Behaviour: indicator values differ from the previous version, most in early rows, so a decision close to a threshold can differ. This was not measured on real market data. No threshold was changed and nothing here shows profitability.
 
 ## 6. Open items created by this work
 | ID | Question | Proposal (not decided) | Decider |
 |---|---|---|---|
 | OD-40 | Thresholds for the reduced evidence set (6 checks per side) | keep 6 and 2 (stricter) until the research gate defines a rule | Owner and Lab |
 | OD-41 | ADX is undefined when there is no directional movement | document; decide separately whether it should be 0 | Owner |
-| OD-42 | Wilder seed convention | accepted as is; align to the mean seed only if warm-up rows ever matter | Owner |
+| OD-42 | Wilder seed convention | resolved: the engine follows the Wilder reference (section 5) | - |
 | OD-43 | Consolidating this record into DECISION_LOG, EVIDENCE_LEDGER and OPEN_DECISIONS | after pull request 10 is resolved | Owner |
 
 ## 7. Tests
@@ -64,3 +53,10 @@ c4ad81b ENG-020 D-009: funding_rate no longer votes (informational only), with r
 
 ## 8. Protected paths
 No file under scripts/, vendor/, .github/, src/contracts/ or docs/ALERT_RULES_v2.md and docs/TREND_ALERT_v1.md was changed; the alert-log branch and every historical record were not touched; no workflow was run; no message was sent. The live Telegram paths do not import src/ (earlier evidence E-35), so they are not affected by these changes.
+
+## 9. Corrections after the independent review (2026-12-24)
+The review (another AI, relayed by the owner) is data; each finding was checked against the code.
+1. Confirmed: assess_data() still required funding_rate and book_imbalance, so these information-only values could stop a decision. Now mark_price and open_interest are required; funding_rate and book_imbalance give a warning and None. One existing expectation changed on purpose (the non-finite derivative example now uses open_interest). Tests run the real data gate inside decide(). Commit 438185e.
+2. Confirmed: a known Wilder mismatch had been accepted. Fixed as in section 5. Commit 72c1cea.
+3. Scope: the label property test is a finite grid, not a proof; the search for analyze now covers every python file and fails on references in runtime or configuration files (documents keep historical mentions).
+Still open: src/data.py appears to raise when the funding rate is missing (a test with that name exists); the adapter level was not changed or read in full in this step.
