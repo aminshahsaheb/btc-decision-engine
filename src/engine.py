@@ -3,36 +3,73 @@ import math
 import numpy as np
 import pandas as pd
 
+WILDER_PERIOD = 14
+
+
+def _wilder_smooth(values: np.ndarray, period: int, first: int) -> np.ndarray:
+    """Seed = mean of the `period` values starting at `first`; then (previous * (period - 1) + value) / period.
+    A missing value keeps the rest of the series undefined (nothing is filled)."""
+    out = np.full(len(values), np.nan)
+    seed_end = first + period - 1
+    if seed_end >= len(values):
+        return out
+    out[seed_end] = values[first:seed_end + 1].mean()
+    for i in range(seed_end + 1, len(values)):
+        out[i] = (out[i - 1] * (period - 1) + values[i]) / period
+    return out
+
+
+def wilder_components(high, low, close, period: int = WILDER_PERIOD) -> dict:
+    """Wilder RSI, ATR, directional movement and ADX with every intermediate series.
+
+    Index 0 has no previous bar, so changes start at index 1. First defined index: RSI, ATR, DI and DX
+    at `period`; ADX at 2 * period - 1. DX is undefined when both directional indicators are zero, and
+    ADX then stays undefined if that happens inside its seed window.
+    """
+    h = np.asarray(high, dtype=float)
+    l = np.asarray(low, dtype=float)
+    c = np.asarray(close, dtype=float)
+    n = len(c)
+    tr, plus_dm, minus_dm, gain, loss = (np.full(n, np.nan) for _ in range(5))
+    if n > 1:
+        previous = c[:-1]
+        tr[1:] = np.maximum.reduce([h[1:] - l[1:], np.abs(h[1:] - previous), np.abs(l[1:] - previous)])
+        up = h[1:] - h[:-1]
+        down = l[:-1] - l[1:]
+        known = np.isfinite(up) & np.isfinite(down)
+        plus_dm[1:] = np.where(known, np.where((up > down) & (up > 0), up, 0.0), np.nan)
+        minus_dm[1:] = np.where(known, np.where((down > up) & (down > 0), down, 0.0), np.nan)
+        delta = c[1:] - c[:-1]
+        gain[1:] = np.maximum(delta, 0.0)
+        loss[1:] = np.maximum(-delta, 0.0)
+    atr = _wilder_smooth(tr, period, 1)
+    smooth_plus = _wilder_smooth(plus_dm, period, 1)
+    smooth_minus = _wilder_smooth(minus_dm, period, 1)
+    avg_gain = _wilder_smooth(gain, period, 1)
+    avg_loss = _wilder_smooth(loss, period, 1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        plus_di = np.where(atr > 0, 100.0 * smooth_plus / atr, np.nan)
+        minus_di = np.where(atr > 0, 100.0 * smooth_minus / atr, np.nan)
+        total = plus_di + minus_di
+        dx = np.where(total > 0, 100.0 * np.abs(plus_di - minus_di) / total, np.nan)
+        rsi = 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+    rsi = np.where((avg_loss == 0) & (avg_gain > 0), 100.0, rsi)
+    rsi = np.where((avg_loss == 0) & (avg_gain == 0), 50.0, rsi)
+    adx = _wilder_smooth(dx, period, period)
+    return {"tr": tr, "plus_dm": plus_dm, "minus_dm": minus_dm, "atr": atr, "plus_di": plus_di,
+            "minus_di": minus_di, "dx": dx, "adx": adx, "rsi": rsi}
+
+
 def indicators(df: pd.DataFrame) -> pd.DataFrame:
     x = df.copy()
     c, h, l = x.close, x.high, x.low
     x["ema20"] = c.ewm(span=20, adjust=False).mean()
     x["ema50"] = c.ewm(span=50, adjust=False).mean()
     x["ema200"] = c.ewm(span=200, adjust=False).mean()
-    delta = c.diff()
-    up = delta.clip(lower=0)
-    down = -delta.clip(upper=0)
-    avg_up = up.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
-    avg_down = down.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
-    rs = avg_up / avg_down.replace(0, np.nan)
-    rsi = 100 - 100 / (1 + rs)
-    rsi = rsi.mask((avg_down == 0) & (avg_up > 0), 100.0)
-    rsi = rsi.mask((avg_up == 0) & (avg_down > 0), 0.0)
-    x["rsi"] = rsi.mask((avg_up == 0) & (avg_down == 0), 50.0)
-    prev = c.shift(1)
-    tr = pd.concat([(h-l), (h-prev).abs(), (l-prev).abs()], axis=1).max(axis=1)
-    x["atr"] = tr.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
-    up_move = h.diff()
-    down_move = -l.diff()
-
-    plus_dm = up_move.where((up_move > down_move) & (up_move > 0), 0.0)
-    minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
-    smooth_plus = plus_dm.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
-    smooth_minus = minus_dm.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
-    plus_di = 100 * smooth_plus / x["atr"].replace(0, np.nan)
-    minus_di = 100 * smooth_minus / x["atr"].replace(0, np.nan)
-    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
-    x["adx"] = dx.ewm(alpha=1/14, adjust=False, min_periods=14).mean()
+    parts = wilder_components(h.to_numpy(), l.to_numpy(), c.to_numpy())
+    x["rsi"] = parts["rsi"]
+    x["atr"] = parts["atr"]
+    x["adx"] = parts["adx"]
     x["atr_pct"] = x["atr"] / c * 100
     x["vol_sma20"] = x.volume.rolling(20, min_periods=20).mean()
     x["vol_ratio"] = x.volume / x["vol_sma20"].replace(0, np.nan)

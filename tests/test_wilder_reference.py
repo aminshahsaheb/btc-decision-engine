@@ -1,13 +1,9 @@
-"""Independent reference for the Wilder-style indicators (ENG-020, D-008).
+"""Independent reference for the Wilder indicators (ENG-020, D-008).
 
-The reference is pure Python (no pandas, no numpy) and follows Wilder's original definitions: the first
-smoothed value is the plain mean of the first `period` values, later values use
-s[i] = (s[i-1] * (period - 1) + x[i]) / period. Expected values never come from src.engine.
-
-Known and documented difference: src.engine seeds its smoothing with the FIRST observation (pandas ewm with
-adjust=False) instead of the mean of the first `period` values. The two series converge geometrically
-(factor 13/14 per bar). The engine decides on at least 220 candles, where the difference is far below every
-decision threshold. The formulas were not changed in ENG-020.
+The reference below is pure Python (no pandas, no numpy): first smoothed value = plain mean of the
+first `period` values, later s[i] = (s[i-1] * (period - 1) + x[i]) / period. Expected values never come
+from src.engine. The engine must agree with it at every index, including where values are undefined.
+Results on these synthetic fixtures describe these fixtures, not every market series.
 """
 import math
 
@@ -15,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.engine import indicators
+from src.engine import indicators, wilder_components
 from src.validation import validate_ohlcv
 
 PERIOD = 14
@@ -162,67 +158,103 @@ def test_reference_edge_states_for_rsi():
 
 
 KINDS = ["wave", "zigzag", "gap", "vol_jump", "rising", "falling", "flat_range", "flat_zero"]
-LATE_TOL = {"rsi": 1e-3, "atr": 1e-4, "adx": 1e-3}
+SERIES = ["tr", "plus_dm", "minus_dm", "atr", "plus_di", "minus_di", "dx", "adx", "rsi"]
+
+
+def assert_series(code, ref, label):
+    assert len(code) == len(ref)
+    for i, (value, expected) in enumerate(zip(code, ref)):
+        if expected is None:
+            assert math.isnan(value), (label, i, value, "expected undefined")
+        else:
+            assert value == pytest.approx(expected, rel=1e-9, abs=1e-8), (label, i, value, expected)
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_late_rows_agree_with_the_independent_reference(kind):
+def test_every_intermediate_series_equals_the_reference_at_every_index(kind):
     df = frame(kind, 400)
-    out = indicators(df)
     ref = reference_for(df)
-    for column, tol in LATE_TOL.items():
-        for i in range(300, 400):
-            code_value = float(out[column].iloc[i])
-            assert same(code_value, ref[column][i], tol), (kind, column, i, code_value, ref[column][i])
+    code = wilder_components(df["high"], df["low"], df["close"])
+    for name in SERIES:
+        assert_series(code[name], ref[name], (kind, name))
 
 
-DECISION_TOL = {"rsi": 0.05, "atr": 1e-3, "adx": 0.05}
-
-
-@pytest.mark.parametrize("kind", ["wave", "zigzag", "gap", "vol_jump"])
-def test_the_decision_row_agrees_at_the_minimum_candle_count(kind):
-    df = frame(kind, 220)
-    out = indicators(df)
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_indicator_columns_equal_the_reference_at_every_index(kind):
+    df = frame(kind, 400)
     ref = reference_for(df)
-    for column, tol in DECISION_TOL.items():
-        code_value = float(out[column].iloc[219])
-        assert same(code_value, ref[column][219], tol), (kind, column, code_value, ref[column][219])
-
-
-def test_first_valid_rows_match_wilder_within_one_bar():
-    df = frame("wave", 120)
     out = indicators(df)
-    ref = reference_for(df)
-    for column, expected_first in (("rsi", PERIOD), ("atr", PERIOD), ("adx", 2 * PERIOD - 1)):
-        r = first_defined(ref[column])
-        assert r == expected_first
-        c = first_defined(out[column].tolist())
-        assert c is not None and r - 1 <= c <= r
+    for name in ("rsi", "atr", "adx"):
+        assert_series(out[name].tolist(), ref[name], (kind, name))
 
 
-@pytest.mark.parametrize("n", [10, 20, 26])
-def test_incomplete_warm_up_is_undefined_not_filled(n):
+def test_the_engine_reproduces_the_hand_computed_period_two_example():
+    code = wilder_components([10, 12, 13, 11, 12], [8, 9, 10, 7, 8], [9, 11, 10, 8, 11], period=2)
+    assert list(code["tr"][1:]) == [3, 3, 4, 4]
+    assert list(code["plus_dm"][1:]) == [2, 1, 0, 1]
+    assert list(code["minus_dm"][1:]) == [0, 0, 3, 0]
+    assert code["atr"][2:] == pytest.approx([3.0, 3.5, 3.75])
+    assert code["plus_di"][2:] == pytest.approx([50.0, 150 / 7, 70 / 3])
+    assert code["minus_di"][2:] == pytest.approx([0.0, 300 / 7, 20.0])
+    assert code["dx"][2:] == pytest.approx([100.0, 100 / 3, 100 / 13])
+    assert code["adx"][3:] == pytest.approx([200 / 3, 1450 / 39])
+    assert code["rsi"][2:] == pytest.approx([200 / 3, 100 - 100 / 1.4, 100 - 100 / 3.8])
+    assert np.isnan(code["adx"][:3]).all() and np.isnan(code["rsi"][:2]).all()
+
+
+def test_first_defined_indices_are_exact():
+    out = wilder_components(*(frame("wave", 120)[c] for c in ("high", "low", "close")))
+    for name in ("atr", "rsi", "plus_di", "minus_di", "dx"):
+        assert first_defined(out[name].tolist()) == PERIOD
+    assert first_defined(out["adx"].tolist()) == 2 * PERIOD - 1
+
+
+@pytest.mark.parametrize("n,has_rsi,has_adx", [(1, False, False), (14, False, False), (15, True, False),
+                                               (27, True, False), (28, True, True)])
+def test_warm_up_boundaries_are_undefined_not_filled(n, has_rsi, has_adx):
     out = indicators(frame("wave", n))
-    assert out["adx"].isna().all()
-    if n == 10:
-        assert out["rsi"].isna().all() and out["atr"].isna().all()
-    else:
-        assert not np.isnan(out["rsi"].iloc[-1]) and not np.isnan(out["atr"].iloc[-1])
+    assert (not np.isnan(out["rsi"].iloc[-1])) == has_rsi
+    assert (not np.isnan(out["atr"].iloc[-1])) == has_rsi
+    assert (not np.isnan(out["adx"].iloc[-1])) == has_adx
 
 
-def test_the_known_seed_difference_is_confined_to_the_first_rows():
-    df = frame("wave", 400)
+def test_a_missing_input_is_not_filled():
+    df = frame("wave", 80)
+    df.loc[50, "high"] = np.nan
     out = indicators(df)
+    assert np.isnan(out["atr"].iloc[50:]).all() and not np.isnan(out["atr"].iloc[49])
+    assert np.isnan(out["adx"].iloc[50:]).all()
+
+
+def test_adx_stays_undefined_when_the_series_starts_without_directional_movement():
+    flat = [30000.0] * 30
+    moving = [30000.0 + 7.0 * i for i in range(1, 100)]
+    close = flat + moving
+    out = wilder_components([c + 10 for c in close], [c - 10 for c in close], close)
+    ref = wilder_reference([c + 10 for c in close], [c - 10 for c in close], close)
+    assert np.isnan(out["adx"]).all() and all(v is None for v in ref["adx"])
+
+
+def test_the_comparison_detects_the_previous_first_observation_seeding():
+    df = frame("wave", 120)
     ref = reference_for(df)
+    close, high, low = df["close"], df["high"], df["low"]
+    previous = close.shift(1)
+    tr = pd.concat([high - low, (high - previous).abs(), (low - previous).abs()], axis=1).max(axis=1)
+    old_atr = tr.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    delta = close.diff()
+    old_up = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    old_down = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    old_rsi = 100 - 100 / (1 + old_up / old_down)
+    assert abs(old_atr.iloc[PERIOD] - ref["atr"][PERIOD]) > 1e-3
+    assert abs(old_rsi.iloc[PERIOD + 1] - ref["rsi"][PERIOD + 1]) > 1e-3
 
-    def worst(column, rows):
-        return max(abs(float(out[column].iloc[i]) - ref[column][i]) for i in rows)
 
-    for column in ("rsi", "atr", "adx"):
-        early = worst(column, range(30, 60))
-        late = worst(column, range(300, 400))
-        assert late < 1e-3
-        assert early > late
+def test_ema_is_unchanged_and_separate_from_wilder_smoothing():
+    df = frame("wave", 300)
+    out = indicators(df)
+    for span in (20, 50, 200):
+        np.testing.assert_allclose(out["ema%d" % span], df["close"].ewm(span=span, adjust=False).mean(), rtol=1e-12)
 
 
 def same_or_nan(a, b):
