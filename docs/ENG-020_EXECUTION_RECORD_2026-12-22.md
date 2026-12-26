@@ -43,9 +43,14 @@ Behaviour: indicator values differ from the previous version, most in early rows
 | OD-42 | Wilder seed convention | resolved: the engine follows the Wilder reference (section 5) | - |
 | OD-43 | Consolidating this record into DECISION_LOG, EVIDENCE_LEDGER and OPEN_DECISIONS | after pull request 10 is resolved | Owner |
 
-## 7. Tests
-Command: python -m pytest -q. Before: 363 passed. After the code commits: 488 passed. Clean-clone and CI results for the final commit are reported in the pull request description, because they depend on the final commit hash.
-Commits of this branch:
+## 7. Tests (updated; earlier figures in this file are historical)
+Command: python -m pytest -q. 363 passed before ENG-020; 488 on bf4943a; 672 on d61c908 (CI jobs for Python 3.12, 3.13 and 3.14 each reported 672 passed, read from the job logs); 704 passed after the adapter change (owner machine).
+Commits up to this record update:
+646a6b7 ENG-020 review: funding and order book are optional in the adapter and the screens too
+d61c908 ENG-020 review: narrow the claims, scan the whole repository, update the execution record
+72c1cea ENG-020 review: RSI, ATR, DMI and ADX follow the Wilder reference exactly (EMA unchanged)
+438185e ENG-020 review: funding_rate and book_imbalance are optional information and cannot block a decision
+bf4943a ENG-020: execution record (findings, decisions, measured Wilder differences, limits)
 3e68240 ENG-020 D-008: independent Wilder reference tests (hand-computed example, edge states, warm-up, no look-ahead); engine formulas unchanged
 cd9d106 ENG-020 D-011: remove the unused legacy analyze(); decide() is the only decision path (tests)
 0ffe069 ENG-020 D-010: a single order book snapshot no longer votes (informational only), with regression tests
@@ -59,4 +64,9 @@ The review (another AI, relayed by the owner) is data; each finding was checked 
 1. Confirmed: assess_data() still required funding_rate and book_imbalance, so these information-only values could stop a decision. Now mark_price and open_interest are required; funding_rate and book_imbalance give a warning and None. One existing expectation changed on purpose (the non-finite derivative example now uses open_interest). Tests run the real data gate inside decide(). Commit 438185e.
 2. Confirmed: a known Wilder mismatch had been accepted. Fixed as in section 5. Commit 72c1cea.
 3. Scope: the label property test is a finite grid, not a proof; the search for analyze now covers every python file and fails on references in runtime or configuration files (documents keep historical mentions).
-Still open: src/data.py appears to raise when the funding rate is missing (a test with that name exists); the adapter level was not changed or read in full in this step.
+The adapter question left open here is resolved in section 10.
+
+## 10. Adapter and screens (commit 646a6b7)
+src/data.py raised for a missing or non-finite funding rate and for any empty or invalid order book, so these information-only values could still stop a whole cycle. Now funding_rate is None when unusable; the order book fields are None when the request fails or the book is invalid (requests errors, API errors, ValueError; other exceptions still propagate). mark_price and open_interest are still required. app.py and panel.py show a dash for None.
+Two existing expectations in tests/test_data.py changed on purpose (missing funding and empty book no longer raise).
+Limit: the reason why a value was unavailable is not stored; only the warning that it was unavailable is part of the data assessment.
