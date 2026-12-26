@@ -92,8 +92,8 @@ def live(cfg):
         m[2].metric("ATR %", fmt(last["atr_pct"], ".2f") + "%")
         m[3].metric("نسبت حجم", fmt(last["vol_ratio"], ".2f"))
         m = st.columns(3)
-        m[0].metric("Funding", fmt(float(deriv["funding_rate"]) * 100, ".4f") + "%")
-        m[1].metric("دفتر سفارش", fmt(deriv["book_imbalance"], "+.2f"))
+        m[0].metric("Funding", "—" if deriv["funding_rate"] is None else fmt(float(deriv["funding_rate"]) * 100, ".4f") + "%")
+        m[1].metric("دفتر سفارش", "—" if deriv["book_imbalance"] is None else fmt(deriv["book_imbalance"], "+.2f"))
         m[2].metric("کندل (UTC)", str(last["time"])[11:16])
 
     plan = result["setup"].get("plan")
