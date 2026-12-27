@@ -90,13 +90,15 @@ def test_fetch_derivatives_snapshot_accepts_valid_data(monkeypatch):
     assert result["book_imbalance"] == pytest.approx(0)
 
 
-def test_fetch_derivatives_snapshot_rejects_missing_funding(monkeypatch):
+def test_fetch_derivatives_snapshot_reports_missing_funding_as_unavailable(monkeypatch):
     responses = make_derivatives_responses()
     del responses["/fapi/v1/premiumIndex"]["lastFundingRate"]
     mock_derivatives_api(monkeypatch, responses)
 
-    with pytest.raises((ValueError, KeyError)):
-        data.fetch_derivatives_snapshot()
+    result = data.fetch_derivatives_snapshot()
+
+    assert result["funding_rate"] is None
+    assert result["mark_price"] == pytest.approx(65000)
 
 
 def test_fetch_derivatives_snapshot_rejects_nonfinite_mark_price(monkeypatch):
@@ -117,11 +119,14 @@ def test_fetch_derivatives_snapshot_rejects_missing_open_interest(monkeypatch):
         data.fetch_derivatives_snapshot()
 
 
-def test_fetch_derivatives_snapshot_rejects_empty_order_book(monkeypatch):
+def test_fetch_derivatives_snapshot_reports_empty_order_book_as_unavailable(monkeypatch):
     responses = make_derivatives_responses()
     responses["/fapi/v1/depth"]["bids"] = []
     responses["/fapi/v1/depth"]["asks"] = []
     mock_derivatives_api(monkeypatch, responses)
 
-    with pytest.raises(ValueError):
-        data.fetch_derivatives_snapshot()
+    result = data.fetch_derivatives_snapshot()
+
+    assert result["book_imbalance"] is None
+    assert result["book_bid_qty"] is None and result["book_ask_qty"] is None
+    assert result["funding_rate"] == pytest.approx(0.0001)

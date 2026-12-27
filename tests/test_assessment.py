@@ -59,7 +59,7 @@ def test_data_stale():
 
 def test_data_nan_derivative_is_invalid():
     deriv = good_deriv()
-    deriv["funding_rate"] = float("nan")
+    deriv["open_interest"] = float("nan")
     assert assess_data(good_data(), deriv, now=NOW)["status"] == "INVALID"
 
 
@@ -108,7 +108,7 @@ def test_direction_bullish():
     deriv = {"book_imbalance": 0.5, "funding_rate": 0.0001}
     result = assess_direction(row, "BULLISH", "BULLISH", "BULLISH BOS", deriv)
     assert result["status"] == "BULLISH"
-    assert result["bull"] == 8
+    assert result["bull"] == 6
 
 
 def test_direction_bearish():
@@ -116,7 +116,7 @@ def test_direction_bearish():
     deriv = {"book_imbalance": -0.5, "funding_rate": -0.0001}
     result = assess_direction(row, "BEARISH", "BEARISH", "BEARISH BOS", deriv)
     assert result["status"] == "BEARISH"
-    assert result["bear"] == 8
+    assert result["bear"] == 6
 
 
 def test_direction_neutral_when_mixed():
