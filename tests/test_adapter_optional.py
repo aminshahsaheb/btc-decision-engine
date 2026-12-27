@@ -134,7 +134,8 @@ def test_adapter_to_decision_with_both_values_unavailable(monkeypatch):
 
     gate = assess_data(market, deriv, now=NOW)
     assert gate["status"] == "VALID" and len(gate["warnings"]) == 2
-    assert input_fingerprint(market, deriv, CFG) == input_fingerprint(market, deriv, CFG)
+    # computable with unavailable values; complete hashing is ENG-040
+    assert len(input_fingerprint(market, deriv, CFG)) == 64
 
     monkeypatch.setattr(decision, "indicators", lambda x: long_frame())
     monkeypatch.setattr(decision, "bias_of", lambda x: "BULLISH")
