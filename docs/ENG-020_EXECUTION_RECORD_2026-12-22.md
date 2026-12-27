@@ -31,7 +31,7 @@ Commit: cd9d106.
 ## 5. D-031 - D-008 independent Wilder reference (engine aligned after review)
 Reference: pure Python, Wilder original definitions (first smoothed value = mean of the first period values), verified by a hand-computed period-2 example. Expected values never come from src.engine.
 First version of this branch kept the old formulas (smoothing seeded with the first observation) and accepted a known difference; the independent review rejected that, correctly. src/engine.py now computes RSI, ATR, +DM, -DM, +DI, -DI, DX and ADX with wilder_components(); EMA is unchanged.
-Convention: changes start at index 1; first defined index is 14 for RSI, ATR, DI and DX and 27 for ADX (one bar later for ATR and ADX than before). DX is undefined when both directional indicators are zero; if that happens inside the ADX seed window, ADX stays undefined for that frame (before, later rows recovered).
+Convention: changes start at index 1; first defined index is 14 for RSI, ATR, DI and DX and 27 for ADX (one bar later for ATR and ADX than before). With valid inputs and no directional movement DX is 0 (section 11).
 Tests: every intermediate series equals the reference at every index on 8 synthetic fixtures; the hand example; exact first indices; warm-up boundaries; missing input; no look-ahead; the comparison detects the previous seeding.
 Behaviour: indicator values differ from the previous version, most in early rows, so a decision close to a threshold can differ. This was not measured on real market data. No threshold was changed and nothing here shows profitability.
 
@@ -39,7 +39,7 @@ Behaviour: indicator values differ from the previous version, most in early rows
 | ID | Question | Proposal (not decided) | Decider |
 |---|---|---|---|
 | OD-40 | Thresholds for the reduced evidence set (6 checks per side) | keep 6 and 2 (stricter) until the research gate defines a rule | Owner and Lab |
-| OD-41 | ADX is undefined when there is no directional movement | document; decide separately whether it should be 0 | Owner |
+| OD-41 | ADX without directional movement | resolved: DX is 0 with valid inputs (section 11) | - |
 | OD-42 | Wilder seed convention | resolved: the engine follows the Wilder reference (section 5) | - |
 | OD-43 | Consolidating this record into DECISION_LOG, EVIDENCE_LEDGER and OPEN_DECISIONS | after pull request 10 is resolved | Owner |
 
@@ -70,3 +70,11 @@ The adapter question left open here is resolved in section 10.
 src/data.py raised for a missing or non-finite funding rate and for any empty or invalid order book, so these information-only values could still stop a whole cycle. Now funding_rate is None when unusable; the order book fields are None when the request fails or the book is invalid (requests errors, API errors, ValueError; other exceptions still propagate). mark_price and open_interest are still required. app.py and panel.py show a dash for None.
 Two existing expectations in tests/test_data.py changed on purpose (missing funding and empty book no longer raise).
 Limit: the reason why a value was unavailable is not stored; only the warning that it was unavailable is part of the data assessment.
+
+## 11. ADX without directional movement (D-032) and the directive of 2026-12-26
+Authority: the owner's directive of 2026-12-26 in the working conversation (finish ENG-020, then ENG-030 to ENG-090 in order; technical decisions delegated; no merging, no orders, Telegram paths unchanged). This is a record of that directive, not something observed in GitHub.
+Decision: with valid inputs and no directional movement, including a zero true range, +DI, -DI and DX are 0; missing or non-finite inputs stay undefined. Before, DX was undefined in this case and a flat opening window left ADX undefined for the whole frame.
+Behaviour change: a valid flat market now has ADX 0, so decide() returns WAIT with market NOT_TRADEABLE instead of NO TRADE for insufficient indicator history. No entry is possible either way. tests/test_decision.py::test_real_flat_data_fails_closed_without_error was changed on purpose.
+tests/test_adapter_optional.py compared input_fingerprint() with itself, which proved nothing; it now checks that a fingerprint can be computed with unavailable values. Complete hashing is ENG-040.
+Tests after this change: 705 passed (owner machine); counts in section 7 belong to earlier rounds.
+Commits: d02aba4, 7e9ab3e.
