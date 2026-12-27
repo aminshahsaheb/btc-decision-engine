@@ -60,12 +60,12 @@ def wilder_reference(high, low, close, period=PERIOD):
     dx = [None] * n
     rsi = [None] * n
     for i in range(n):
-        if atr[i] is not None and atr[i] > 0:
-            plus_di[i] = 100.0 * smooth_plus[i] / atr[i]
-            minus_di[i] = 100.0 * smooth_minus[i] / atr[i]
+        if atr[i] is not None:
+            # No true range means no directional movement: both indicators are 0, not undefined.
+            plus_di[i] = 100.0 * smooth_plus[i] / atr[i] if atr[i] > 0 else 0.0
+            minus_di[i] = 100.0 * smooth_minus[i] / atr[i] if atr[i] > 0 else 0.0
             total = plus_di[i] + minus_di[i]
-            if total > 0:
-                dx[i] = 100.0 * abs(plus_di[i] - minus_di[i]) / total
+            dx[i] = 100.0 * abs(plus_di[i] - minus_di[i]) / total if total > 0 else 0.0
         if avg_gain[i] is not None:
             if avg_loss[i] == 0:
                 rsi[i] = 100.0 if avg_gain[i] > 0 else 50.0
@@ -226,13 +226,27 @@ def test_a_missing_input_is_not_filled():
     assert np.isnan(out["adx"].iloc[50:]).all()
 
 
-def test_adx_stays_undefined_when_the_series_starts_without_directional_movement():
-    flat = [30000.0] * 30
-    moving = [30000.0 + 7.0 * i for i in range(1, 100)]
-    close = flat + moving
-    out = wilder_components([c + 10 for c in close], [c - 10 for c in close], close)
-    ref = wilder_reference([c + 10 for c in close], [c - 10 for c in close], close)
-    assert np.isnan(out["adx"]).all() and all(v is None for v in ref["adx"])
+def test_a_flat_start_does_not_leave_adx_undefined_for_ever():
+    close = [30000.0] * 40 + [30000.0 + 7.0 * i for i in range(1, 100)]
+    for spread in (10.0, 0.0):
+        high = [c + spread for c in close]
+        low = [c - spread for c in close]
+        code = wilder_components(high, low, close)
+        ref = wilder_reference(high, low, close)
+        for name in SERIES:
+            assert_series(code[name], ref[name], (spread, name))
+        assert code["dx"][PERIOD] == 0.0 and code["adx"][2 * PERIOD - 1] == 0.0
+        assert code["adx"][-1] > 20.0
+
+
+def test_no_movement_is_zero_but_missing_input_stays_undefined():
+    flat = [100.0] * 60
+    code = wilder_components(flat, flat, flat)
+    assert (code["dx"][PERIOD:] == 0.0).all() and (code["adx"][2 * PERIOD - 1:] == 0.0).all()
+    high = list(flat)
+    high[5] = float("nan")
+    broken = wilder_components(high, flat, flat)
+    assert np.isnan(broken["adx"]).all() and np.isnan(broken["dx"][PERIOD:]).all()
 
 
 def test_the_comparison_detects_the_previous_first_observation_seeding():

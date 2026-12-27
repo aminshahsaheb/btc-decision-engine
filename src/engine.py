@@ -23,8 +23,9 @@ def wilder_components(high, low, close, period: int = WILDER_PERIOD) -> dict:
     """Wilder RSI, ATR, directional movement and ADX with every intermediate series.
 
     Index 0 has no previous bar, so changes start at index 1. First defined index: RSI, ATR, DI and DX
-    at `period`; ADX at 2 * period - 1. DX is undefined when both directional indicators are zero, and
-    ADX then stays undefined if that happens inside its seed window.
+    at `period`; ADX at 2 * period - 1. With valid inputs and no directional movement (including a zero
+    true range) both directional indicators and DX are 0, which is a measured value. Missing or
+    non-finite inputs stay undefined.
     """
     h = np.asarray(high, dtype=float)
     l = np.asarray(low, dtype=float)
@@ -48,10 +49,11 @@ def wilder_components(high, low, close, period: int = WILDER_PERIOD) -> dict:
     avg_gain = _wilder_smooth(gain, period, 1)
     avg_loss = _wilder_smooth(loss, period, 1)
     with np.errstate(divide="ignore", invalid="ignore"):
-        plus_di = np.where(atr > 0, 100.0 * smooth_plus / atr, np.nan)
-        minus_di = np.where(atr > 0, 100.0 * smooth_minus / atr, np.nan)
+        plus_di = np.where(atr > 0, 100.0 * smooth_plus / atr, np.where(atr == 0, 0.0, np.nan))
+        minus_di = np.where(atr > 0, 100.0 * smooth_minus / atr, np.where(atr == 0, 0.0, np.nan))
         total = plus_di + minus_di
-        dx = np.where(total > 0, 100.0 * np.abs(plus_di - minus_di) / total, np.nan)
+        dx = np.where(total > 0, 100.0 * np.abs(plus_di - minus_di) / total,
+                      np.where(total == 0, 0.0, np.nan))
         rsi = 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
     rsi = np.where((avg_loss == 0) & (avg_gain > 0), 100.0, rsi)
     rsi = np.where((avg_loss == 0) & (avg_gain == 0), 50.0, rsi)

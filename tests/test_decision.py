@@ -151,6 +151,10 @@ def make_flat(tf, count=220):
 def test_real_flat_data_fails_closed_without_error():
     data = {tf: make_flat(tf) for tf in FREQ}
     r = decision.decide(data, deriv("LONG"), CFG, now=NOW)
-    assert r["label"] == "NO TRADE"
+    # Valid data with no directional movement: ADX is a measured 0, so the market is not tradeable.
+    assert r["label"] == "WAIT"
+    assert r["data"]["status"] == "VALID"
+    assert r["market"]["status"] == "NOT_TRADEABLE"
     assert r["setup"]["status"] == "NO_ENTRY"
+    assert r["executable"] is False
     assert r["error"] is None
