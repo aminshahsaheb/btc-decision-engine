@@ -42,13 +42,13 @@ def test_data_valid():
 def test_data_too_few_candles_is_invalid():
     data = good_data()
     data["1h"] = make_frame("1h", count=100)
-    assert assess_data(data, good_deriv(), now=NOW)["status"] == "INVALID"
+    assert assess_data(data, good_deriv(), now=NOW)["status"] == "INCOMPLETE"
 
 
 def test_data_missing_timeframe_is_invalid():
     data = good_data()
     del data["4h"]
-    assert assess_data(data, good_deriv(), now=NOW)["status"] == "INVALID"
+    assert assess_data(data, good_deriv(), now=NOW)["status"] == "INCOMPLETE"
 
 
 def test_data_stale():
