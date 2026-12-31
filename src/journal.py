@@ -68,7 +68,7 @@ def input_fingerprint(data, deriv, cfg) -> str:
             times[tf] = str(data[tf]["time"].iloc[-1])
         except Exception:
             times[tf] = None
-    deriv_part = {k: v for k, v in deriv.items() if k != "snapshot_time"}
+    deriv_part = {k: v for k, v in deriv.items() if k not in ("snapshot_time", "source_time", "received_at")}
     body = {"engine": ENGINE_VERSION, "times": times, "deriv": deriv_part, "cfg": cfg}
     text = json.dumps(body, sort_keys=True, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

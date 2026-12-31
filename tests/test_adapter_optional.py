@@ -129,6 +129,7 @@ def test_adapter_to_decision_with_both_values_unavailable(monkeypatch):
     del table[PREMIUM]["lastFundingRate"]
     table[DEPTH] = requests.ConnectionError("down")
     serve(monkeypatch, table)
+    monkeypatch.setattr(data, "utc_now", lambda: NOW)
     deriv = data.fetch_derivatives_snapshot()
     market = {tf: candles(tf) for tf in FREQ}
 

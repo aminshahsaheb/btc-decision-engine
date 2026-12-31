@@ -1,65 +1,56 @@
 from __future__ import annotations
 
 import math
-import numbers
 
+import pandas as pd
+
+from src.quality import (
+    INFORMATIONAL_KEYS,
+    MIN_CANDLES,
+    TIMEFRAME_SECONDS,
+    build_snapshot,
+    check_quality,
+    is_finite_number as _is_finite_number,
+)
 from src.validation import validate_ohlcv
 
-NEEDED_TIMEFRAMES = ("15m", "1h", "4h")
-MIN_CANDLES = 220
-REQUIRED_DERIVATIVE_KEYS = ("mark_price", "open_interest")
-# No directional vote (D-009, D-010): missing or invalid values give a warning, never a data failure.
-INFORMATIONAL_KEYS = ("funding_rate", "book_imbalance")
-
-
-def _is_finite_number(value) -> bool:
-    return (
-        isinstance(value, numbers.Real)
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-    )
+NEEDED_TIMEFRAMES = tuple(TIMEFRAME_SECONDS)
 
 
 def assess_data(data, deriv, now=None) -> dict:
-    """Data status: VALID, INVALID or STALE. Fails closed."""
-    status = "VALID"
-    reasons = []
+    """Data status from the quality gate (src/quality.py), then validate_ohlcv and the MarketSnapshot
+    contract as further checks. Fails closed: every status other than VALID stops a decision."""
+    as_of = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    report, warnings = check_quality(data, deriv, as_of)
+    status = report.data_status.value
+    reasons = list(report.reasons)
 
-    for tf in NEEDED_TIMEFRAMES:
-        df = data.get(tf) if isinstance(data, dict) else None
-        if df is None or len(df) < MIN_CANDLES:
-            reasons.append(f"{tf}: insufficient candles")
-            status = "INVALID"
-            continue
+    if status == "VALID":
+        failures = []
+        for tf in NEEDED_TIMEFRAMES:
+            try:
+                validate_ohlcv(data[tf], tf, now=now)
+            except Exception as exc:
+                failures.append(f"{tf}: {exc}")
+        if failures:
+            reasons.extend(failures)
+            status = "STALE" if all("stale" in item.lower() for item in failures) else "INVALID"
+
+    if status == "VALID":
         try:
-            validate_ohlcv(df, tf, now=now)
+            build_snapshot(data, deriv, as_of, report)
         except Exception as exc:
-            message = str(exc)
-            reasons.append(f"{tf}: {message}")
-            if "stale" in message.lower():
-                if status == "VALID":
-                    status = "STALE"
-            else:
-                status = "INVALID"
-
-    for key in REQUIRED_DERIVATIVE_KEYS:
-        value = deriv.get(key) if isinstance(deriv, dict) else None
-        if not _is_finite_number(value):
-            reasons.append(f"derivatives: {key} missing or not finite")
+            reasons.append(f"snapshot contract: {exc}")
             status = "INVALID"
 
-    if isinstance(deriv, dict) and _is_finite_number(deriv.get("mark_price")):
-        if deriv["mark_price"] <= 0:
-            reasons.append("derivatives: mark_price must be positive")
-            status = "INVALID"
-
-    warnings = []
-    for key in INFORMATIONAL_KEYS:
-        value = deriv.get(key) if isinstance(deriv, dict) else None
-        if not _is_finite_number(value):
-            warnings.append(f"derivatives: {key} missing or not finite (information only)")
-
-    return {"status": status, "reasons": reasons, "warnings": warnings}
+    quality = {
+        "per_source_age_ms": dict(report.per_source_age_ms),
+        "missing_rows": report.missing_rows,
+        "duplicate_rows": report.duplicate_rows,
+        "clock_skew_ms": report.clock_skew_ms,
+        "min_candles": MIN_CANDLES,
+    }
+    return {"status": status, "reasons": reasons, "warnings": warnings, "quality": quality}
 
 
 def assess_market(row, cfg) -> dict:
