@@ -1,4 +1,5 @@
 """Quality gate, snapshot wiring and adapter errors (ENG-030). No network: every request is replaced."""
+import warnings
 from datetime import timezone, timedelta
 
 import pandas as pd
@@ -18,9 +19,15 @@ CFG = {
 }
 
 
+def at(seconds):
+    """NOW shifted by whole seconds, built without a pandas Timedelta (it warns on pandas 2.3 with NumPy 2.5)."""
+    return pd.Timestamp(int(NOW.timestamp()) + seconds, unit="s", tz="UTC")
+
+
 def frame(tf, count=230, last_open=None):
-    step = pd.Timedelta(seconds=quality.TIMEFRAME_SECONDS[tf])
-    end = NOW.floor(FREQ[tf]) - step if last_open is None else pd.Timestamp(last_open)
+    step = quality.TIMEFRAME_SECONDS[tf]
+    newest = int(NOW.timestamp()) // step * step - step
+    end = pd.Timestamp(newest, unit="s", tz="UTC") if last_open is None else pd.Timestamp(last_open)
     return pd.DataFrame({
         "time": pd.date_range(end=end, periods=count, freq=FREQ[tf]),
         "open": 100.0, "high": 103.0, "low": 99.0, "close": 101.0,
@@ -101,7 +108,7 @@ BAD_FRAMES = {
     "low_above_open": lambda: changed("low", 100.5),
     "negative_volume": lambda: changed("volume", -1.0),
     "taker_above_volume": lambda: changed("taker_buy_base", 11.0),
-    "off_grid": lambda: frame("15m").assign(time=lambda d: d["time"] + pd.Timedelta("1min")),
+    "off_grid": lambda: frame("15m").assign(time=lambda d: pd.to_datetime([int(t.timestamp()) + 60 for t in d["time"]], unit="s", utc=True)),
     "naive": lambda: frame("15m").assign(time=lambda d: d["time"].dt.tz_localize(None)),
     "not_utc": lambda: frame("15m").assign(time=lambda d: d["time"].dt.tz_convert(timezone(timedelta(hours=3)))),
     "out_of_order": lambda: frame("15m").iloc[::-1].reset_index(drop=True),
@@ -115,7 +122,7 @@ def test_impossible_candles_are_invalid(name):
 
 
 def test_old_data_is_stale():
-    result = status(now=NOW + pd.Timedelta("10h"))
+    result = status(now=at(36000))
     assert result["status"] == "STALE" and any("stale" in r for r in result["reasons"])
 
 
@@ -141,32 +148,32 @@ def test_a_higher_timeframe_lagging_the_decision_candle_is_stale():
 
 
 def test_clock_skew_beyond_the_limit_is_unsynced():
-    result = status(v=deriv(source_time=NOW - pd.Timedelta("45s"), received_at=NOW))
+    result = status(v=deriv(source_time=at(-45), received_at=NOW))
     assert result["status"] == "UNSYNCED" and result["quality"]["clock_skew_ms"] == 45000.0
 
 
 def test_old_derivative_values_are_stale():
-    old = NOW - pd.Timedelta("120s")
+    old = at(-120)
     assert status(v=deriv(source_time=old, received_at=old))["status"] == "STALE"
     assert status(v=deriv(received_at=old))["status"] == "STALE"
 
 
 def test_fresh_derivative_times_are_kept_apart_in_the_snapshot():
-    v = deriv(source_time=NOW - pd.Timedelta("1s"), received_at=NOW)
+    v = deriv(source_time=at(-1), received_at=NOW)
     report, _ = quality.check_quality(market(), v, NOW)
     obs = quality.build_snapshot(market(), v, NOW, report).derivatives[0]
-    assert obs.event_time == NOW - pd.Timedelta("1s") and obs.received_at == NOW
-    ahead = deriv(source_time=NOW + pd.Timedelta("2s"), received_at=NOW)
+    assert obs.event_time == at(-1) and obs.received_at == NOW
+    ahead = deriv(source_time=at(2), received_at=NOW)
     assert status(v=ahead)["status"] == "VALID"
     report, _ = quality.check_quality(market(), ahead, NOW)
     assert quality.build_snapshot(market(), ahead, NOW, report).derivatives[0].event_time == NOW
 
 
 def test_receive_times_after_the_decision_time_and_naive_times_are_invalid():
-    assert status(v=deriv(received_at=NOW + pd.Timedelta("1s")))["status"] == "INVALID"
+    assert status(v=deriv(received_at=at(1)))["status"] == "INVALID"
     assert status(v=deriv(source_time=pd.Timestamp("2026-11-11T01:07:00"), received_at=NOW))["status"] == "INVALID"
     late = market()
-    late["15m"].attrs["received_at"] = NOW + pd.Timedelta("1s")
+    late["15m"].attrs["received_at"] = at(1)
     result = status(late)
     assert result["status"] == "INVALID" and any("snapshot contract" in r for r in result["reasons"])
 
@@ -184,7 +191,7 @@ def test_the_most_severe_status_wins():
     broken = gap.copy()
     broken.loc[10, "close"] = float("nan")
     assert status(market(**{"15m": broken}))["status"] == "INVALID"
-    assert status(market(**{"15m": gap}), now=NOW + pd.Timedelta("10h"))["status"] == "INCOMPLETE"
+    assert status(market(**{"15m": gap}), now=at(36000))["status"] == "INCOMPLETE"
 
 
 def test_a_naive_decision_time_is_refused():
@@ -195,8 +202,8 @@ def test_a_naive_decision_time_is_refused():
 NOT_VALID = {
     "INVALID": (lambda: market(**{"15m": changed("close", float("nan"))}), deriv, NOW),
     "INCOMPLETE": (lambda: market(**{"15m": frame("15m").drop(index=[5])}), deriv, NOW),
-    "STALE": (market, deriv, NOW + pd.Timedelta("10h")),
-    "UNSYNCED": (market, lambda: deriv(source_time=NOW - pd.Timedelta("45s"), received_at=NOW), NOW),
+    "STALE": (market, deriv, at(36000)),
+    "UNSYNCED": (market, lambda: deriv(source_time=at(-45), received_at=NOW), NOW),
     "CONFLICTED": (lambda: market(**{"15m": pd.concat([frame("15m"), frame("15m").tail(1).assign(close=102.0)])}),
                    deriv, NOW),
 }
@@ -284,7 +291,7 @@ def test_the_optional_order_book_is_not_retried(monkeypatch):
 
 
 @pytest.mark.parametrize("given,expected", [
-    (1794359219000, NOW - pd.Timedelta("1s")), (None, None), ("x", None), (True, None), (-5, None),
+    (1794359219000, at(-1)), (None, None), ("x", None), (True, None), (-5, None),
 ], ids=["ms", "none", "text", "bool", "negative"])
 def test_the_adapter_records_source_and_receive_times(monkeypatch, given, expected):
     premium = {"lastFundingRate": "0.0001", "markPrice": "65000"}
@@ -302,9 +309,17 @@ def test_the_adapter_records_source_and_receive_times(monkeypatch, given, expect
 
 
 def test_fetched_candles_carry_their_receive_time(monkeypatch):
-    last = pd.Timestamp.now(tz="UTC").floor("15min") - pd.Timedelta("15min")
-    rows = [[int(t.timestamp() * 1000), "100", "103", "99", "101", "10", int(t.timestamp() * 1000) + 899999,
-             "0", 1, "5", "500", "0"] for t in pd.date_range(end=last, periods=230, freq="15min")]
+    newest = int(pd.Timestamp.now(tz="UTC").timestamp()) // 900 * 900 - 900
+    rows = [[t * 1000, "100", "103", "99", "101", "10", t * 1000 + 899999, "0", 1, "5", "500", "0"]
+            for t in range(newest - 229 * 900, newest + 1, 900)]
     monkeypatch.setattr(data, "get_json", lambda path, params=None: rows)
     monkeypatch.setattr(data, "utc_now", lambda: NOW)
     assert data.fetch_klines("15m").attrs["received_at"] == NOW
+
+
+def test_the_gate_raises_no_deprecation_warning():
+    data_in, deriv_in = market(), deriv(source_time=NOW, received_at=NOW)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        report, _ = quality.check_quality(data_in, deriv_in, NOW)
+        quality.build_snapshot(data_in, deriv_in, NOW, report)

@@ -43,7 +43,6 @@ REQUIRED_DERIVATIVE_KEYS = ("mark_price", "open_interest")
 INFORMATIONAL_KEYS = ("funding_rate", "book_imbalance")
 SEVERITY = ("INVALID", "CONFLICTED", "INCOMPLETE", "UNSYNCED", "STALE")
 
-EPOCH = pd.Timestamp("1970-01-01", tz="UTC")
 PRICE_COLUMNS = ("open", "high", "low", "close")
 VALUE_COLUMNS = (*PRICE_COLUMNS, "volume")
 
@@ -57,7 +56,7 @@ def is_finite_number(value) -> bool:
 
 
 def _seconds(stamp) -> float:
-    return (pd.Timestamp(stamp) - EPOCH) / pd.Timedelta(seconds=1)
+    return pd.Timestamp(stamp).timestamp()  # callers pass timezone-aware times only
 
 
 class _Findings:
@@ -116,7 +115,7 @@ def _check_frame(tf, df, as_of_s, found):
     if times.iloc[0].utcoffset().total_seconds() != 0:
         found.add("INVALID", f"{tf}: times are not UTC")
         return None
-    secs = ((times - EPOCH) / pd.Timedelta(seconds=1)).to_numpy(dtype=float)
+    secs = np.array([stamp.timestamp() for stamp in times], dtype=float)
     if (np.mod(secs, step) != 0).any():
         found.add("INVALID", f"{tf}: a candle is not aligned to the timeframe grid")
         return None

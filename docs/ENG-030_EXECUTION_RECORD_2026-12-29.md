@@ -45,3 +45,6 @@ Commits: 63d6122, d07750b.
 
 ## Open items (not decided)
 1. The three limits above. 2. Whether any gap should block, or only a gap inside the last N candles. 3. Cross-timeframe price consistency. 4. Whether mark_price and open_interest stay required.
+
+## Follow-up: deprecation warnings (found in the first run)
+The first run of this branch raised 1442 DeprecationWarnings on the owner machine (pandas 2.3.3, NumPy 2.5.4): building a pandas Timedelta from keywords or text warns there. The gate did that twice per call and its tests did it often; the author had only pandas 3.0.6, where the warning does not appear. Both now use epoch seconds, and one test fails if the gate raises a DeprecationWarning. After the change: 758 passed with no warnings (owner machine). No threshold or status rule changed.
